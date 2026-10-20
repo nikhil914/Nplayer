@@ -46,6 +46,10 @@ class PlaybackServiceTest {
 
     @Before fun setUp() = runBlocking {
         hilt.inject()
+        withContext(Dispatchers.IO) { TestDatabaseModule.reset(db) }
+        // A service left over from an earlier test may still hold the previous book; start clean.
+        connect().let { c -> withContext(Dispatchers.Main) { c.stop(); c.clearMediaItems() } }
+        release()
         bookId = insertTwoFileBook(context, db)
     }
 
