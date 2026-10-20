@@ -44,11 +44,13 @@ import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.ThemeMode
 
 @Composable
-internal fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+internal fun SettingsRoute(onBack: () -> Unit, onOpenLibraryFolders: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val display by viewModel.display.collectAsStateWithLifecycle()
     SettingsScreen(
         display = display,
         onBack = onBack,
+        onOpenLibraryFolders = onOpenLibraryFolders,
+        onRescan = viewModel::rescan,
         onThemeMode = viewModel::setThemeMode,
         onTrueBlack = viewModel::setTrueBlack,
         onDynamicColor = viewModel::setDynamicColor,
@@ -59,6 +61,8 @@ internal fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hi
 internal fun SettingsScreen(
     display: DisplaySettings,
     onBack: () -> Unit,
+    onOpenLibraryFolders: () -> Unit,
+    onRescan: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
     onTrueBlack: (Boolean) -> Unit,
     onDynamicColor: (Boolean) -> Unit,
@@ -74,7 +78,8 @@ internal fun SettingsScreen(
         ) {
             item("library") {
                 CardGroup(header = stringResource(R.string.settings_section_library)) {
-                    row { ListRow(stringResource(R.string.settings_library_folders), summary = stringResource(R.string.settings_library_folders_summary), enabled = false) }
+                    row { ListRow(stringResource(R.string.settings_library_folders), summary = stringResource(R.string.settings_library_folders_summary), onClick = onOpenLibraryFolders) }
+                    row { ListRow(stringResource(R.string.settings_rescan_now), summary = stringResource(R.string.settings_rescan_now_summary), onClick = onRescan) }
                     row { ListRow(stringResource(R.string.settings_manage_tabs), summary = stringResource(R.string.settings_manage_tabs_summary), enabled = false) }
                 }
             }
@@ -204,5 +209,5 @@ private val ThemeMode.labelRes: Int
 @PreviewLightDark
 @Composable
 private fun SettingsPreview() {
-    ChapterTheme { SettingsScreen(DisplaySettings(), {}, {}, {}, {}) }
+    ChapterTheme { SettingsScreen(DisplaySettings(), {}, {}, {}, {}, {}, {}) }
 }

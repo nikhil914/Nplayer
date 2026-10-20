@@ -1,0 +1,55 @@
+package com.audio.nplayer.core.database.dao
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import com.audio.nplayer.core.database.entity.BookEntity
+import kotlinx.coroutines.flow.Flow
+
+data class BookWithPosition(
+    @Embedded val book: BookEntity,
+    @ColumnInfo(name = "position_ms") val globalPositionMs: Long,
+)
+
+@Dao
+interface BookDao {
+    @Query(
+        """
+        SELECT book.*, COALESCE(pp.global_position_ms, 0) AS position_ms
+        FROM book LEFT JOIN playback_position pp ON pp.book_id = book.id
+        WHERE book.is_hidden = 0
+        ORDER BY book.title COLLATE NOCASE, book.id
+        """,
+    )
+    fun observeBooksWithPosition(): Flow<List<BookWithPosition>>
+
+    @Query("SELECT * FROM book WHERE id = :id")
+    fun observeBook(id: Long): Flow<BookEntity?>
+
+    @Query("SELECT * FROM book WHERE library_root_id = :rootId")
+    suspend fun getForRoot(rootId: Long): List<BookEntity>
+
+    @Query("SELECT * FROM book WHERE root_uri = :rootUri")
+    suspend fun getByRootUri(rootUri: String): BookEntity?
+
+    @Insert
+    suspend fun insert(book: BookEntity): Long
+
+    @Update
+    suspend fun update(book: BookEntity)
+
+    @Query("UPDATE book SET is_missing = :missing WHERE id IN (:ids)")
+    suspend fun setMissing(ids: List<Long>, missing: Boolean)
+
+    @Query("UPDATE book SET is_missing = :missing WHERE library_root_id = :rootId")
+    suspend fun setMissingForRoot(rootId: Long, missing: Boolean)
+
+    @Query("SELECT cover_uri FROM book WHERE cover_uri IS NOT NULL")
+    suspend fun getAllCoverUris(): List<String>
+
+    @Query("SELECT COUNT(*) FROM book")
+    fun observeCount(): Flow<Int>
+}

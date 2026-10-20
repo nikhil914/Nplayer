@@ -18,10 +18,11 @@ import com.audio.nplayer.feature.book.navigation.navigateToBook
 import com.audio.nplayer.feature.library.navigation.LibraryDestination
 import com.audio.nplayer.feature.library.navigation.OnboardingDestination
 import com.audio.nplayer.feature.library.navigation.libraryScreen
-import com.audio.nplayer.feature.library.navigation.navigateToOnboarding
 import com.audio.nplayer.feature.library.navigation.navigateToSearch
 import com.audio.nplayer.feature.library.navigation.onboardingScreen
 import com.audio.nplayer.feature.library.navigation.searchScreen
+import com.audio.nplayer.feature.settings.navigation.libraryFoldersScreen
+import com.audio.nplayer.feature.settings.navigation.navigateToLibraryFolders
 import com.audio.nplayer.feature.settings.navigation.navigateToSettings
 import com.audio.nplayer.feature.settings.navigation.settingsScreen
 
@@ -56,11 +57,11 @@ fun ChapterNavHost(
             onOpenSearch = navController::navigateToSearch,
             onOpenSettings = navController::navigateToSettings,
             onOpenBook = navController::navigateToBook,
-            onAddFolder = navController::navigateToOnboarding,
         )
         searchScreen(onBack = navController::popBackStack)
         bookScreen(onBack = navController::popBackStack)
-        settingsScreen(onBack = navController::popBackStack)
+        settingsScreen(onBack = navController::popBackStack, onOpenLibraryFolders = navController::navigateToLibraryFolders)
+        libraryFoldersScreen(onBack = navController::popBackStack)
     }
 }
 
