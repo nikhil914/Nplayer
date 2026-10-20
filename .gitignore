@@ -1,0 +1,49 @@
+# ---- Gradle ----
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# ---- Local config (machine-specific, contains SDK path) ----
+local.properties
+
+# ---- Android Studio / IntelliJ ----
+*.iml
+.idea/*
+!.idea/codeStyles/
+!.idea/runConfigurations.xml
+.navigation/
+captures/
+output-metadata.json
+
+# ---- Native builds ----
+.externalNativeBuild/
+.cxx/
+
+# ---- Build outputs ----
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+/app/release/
+/app/debug/
+
+# ---- Signing keys (never commit) ----
+*.jks
+*.keystore
+keystore.properties
+
+# ---- Logs / temp ----
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+tmp/
+temp/
+
+# ---- OS junk ----
+.DS_Store
+Thumbs.db
+desktop.ini
