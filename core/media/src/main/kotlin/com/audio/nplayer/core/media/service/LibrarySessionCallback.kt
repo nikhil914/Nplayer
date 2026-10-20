@@ -8,7 +8,7 @@ import androidx.media3.session.SessionResult
 import com.audio.nplayer.core.media.SleepTimerSession
 import com.google.common.util.concurrent.Futures
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -18,6 +18,10 @@ import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.SessionError
 import com.audio.nplayer.core.media.MediaExtras.startGlobalMs
 import com.audio.nplayer.core.media.MediaIds
+import com.audio.nplayer.core.media.browse.BrowseLibrary
+import com.audio.nplayer.core.media.browse.BrowseNode
+import com.audio.nplayer.core.media.browse.BrowseRules
+import com.audio.nplayer.core.media.logic.ExternalStartPolicy
 import com.audio.nplayer.core.media.queue.BookQueue
 import com.audio.nplayer.core.media.queue.BookQueueLoader
 import com.google.common.collect.ImmutableList
@@ -33,6 +37,10 @@ import kotlinx.coroutines.CoroutineScope
 internal class LibrarySessionCallback(
     private val scope: CoroutineScope,
     private val loader: BookQueueLoader,
+    private val browse: BrowseLibrary,
+    private val ownPackage: String,
+    /** Current value of Settings → "Allow external devices to start playback". */
+    private val allowExternalStart: () -> Boolean = { true },
     /** Handles the sleep-timer custom commands (see [SleepTimerSession]). */
     private val onSleepCommand: (action: String, args: Bundle) -> Unit = { _, _ -> },
 ) : MediaLibrarySession.Callback {
@@ -41,7 +49,7 @@ internal class LibrarySessionCallback(
      * Media3 1.11 gives untrusted controllers read-only access by default, which silently
      * ignores play/seek. Our own UI, the system UI, Bluetooth, Android Auto and Wear must all be
      * able to control playback, so every controller gets the full default command set.
-     * (M8's "Allow external devices to start playback" setting narrows this.)
+     * Starting playback from external devices is gated in [onPlayerCommandRequest].
      */
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
         MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
@@ -67,15 +75,35 @@ internal class LibrarySessionCallback(
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 
+    override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int {
+        if (playerCommand != Player.COMMAND_PLAY_PAUSE) return SessionResult.RESULT_SUCCESS
+        val allowed = ExternalStartPolicy.allowsPlay(caller(session, controller), allowExternalStart(), session.player.playWhenReady)
+        return if (allowed) SessionResult.RESULT_SUCCESS else SessionError.ERROR_PERMISSION_DENIED
+    }
+
+    private fun caller(session: MediaSession, controller: MediaSession.ControllerInfo): ExternalStartPolicy.Caller = when {
+        controller.packageName == ownPackage -> ExternalStartPolicy.Caller.APP
+        session.isMediaNotificationController(controller) -> ExternalStartPolicy.Caller.SYSTEM_UI
+        session.isAutoCompanionController(controller) || session.isAutomotiveController(controller) -> ExternalStartPolicy.Caller.CAR_SCREEN
+        else -> ExternalStartPolicy.Caller.EXTERNAL
+    }
+
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
-        LibraryResult.ofItem(rootItem(), params)
+        // Android Auto may ask for "recent" only (resumption on connect): offer the last book.
+        if (params?.isRecent == true) {
+            val last = loader.lastPlayedBookId() ?: return@future LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED)
+            return@future LibraryResult.ofItem(browse.root(), params).also { recentBookId = last }
+        }
+        LibraryResult.ofItem(browse.root(), params)
     }
 
-    // M8 replaces this with the Continue listening / Books / Authors / Collections tree.
+    /** Set when a browser asked for the "recent" root; its children are just that book. */
+    private var recentBookId: Long? = null
+
     override fun onGetChildren(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
@@ -84,10 +112,12 @@ internal class LibrarySessionCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-        if (parentId != MediaIds.ROOT) return@future LibraryResult.ofItemList(ImmutableList.of(), params)
-        val books = loader.playableBooks()
-        val from = (page * pageSize).coerceAtMost(books.size)
-        LibraryResult.ofItemList(ImmutableList.copyOf(books.subList(from, (from + pageSize).coerceAtMost(books.size))), params)
+        val items = if (params?.isRecent == true && parentId == BrowseNode.Root.id) {
+            listOfNotNull(recentBookId?.let { loader.bookItem(it) })
+        } else {
+            browse.children(parentId) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+        LibraryResult.ofItemList(ImmutableList.copyOf(BrowseRules.page(items, page, pageSize)), params)
     }
 
     override fun onGetItem(
@@ -95,8 +125,29 @@ internal class LibrarySessionCallback(
         browser: MediaSession.ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
-        val item = MediaIds.bookIdOf(mediaId)?.let { loader.bookItem(it) }
+        val item = MediaIds.bookIdOf(mediaId)?.let { loader.bookItem(it) } ?: browse.node(mediaId)
         if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+    }
+
+    override fun onSearch(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> = scope.future {
+        session.notifySearchResultChanged(browser, query, browse.search(query).size, params)
+        LibraryResult.ofVoid()
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+        LibraryResult.ofItemList(ImmutableList.copyOf(BrowseRules.page(browse.search(query), page, pageSize)), params)
     }
 
     override fun onSetMediaItems(
@@ -107,7 +158,7 @@ internal class LibrarySessionCallback(
         startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
         val request = mediaItems.singleOrNull()
-        val bookId = request?.mediaId?.let(MediaIds::bookIdOf)
+        val bookId = request?.mediaId?.let(MediaIds::bookIdOf) ?: request?.let { voiceRequest(it) }
         val startGlobal = request?.requestMetadata?.extras.startGlobalMs()
         val queue = bookId?.let { loader.load(it, startGlobal) } ?: throw UnsupportedOperationException("Unknown media: ${mediaItems.map { it.mediaId }}")
         queue.toStartPosition()
@@ -125,7 +176,12 @@ internal class LibrarySessionCallback(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean,
-    ): ListenableFuture<MediaItemsWithStartPosition> = resume()
+    ): ListenableFuture<MediaItemsWithStartPosition> {
+        if (isForPlayback && !ExternalStartPolicy.allowsResumption(caller(mediaSession, controller), allowExternalStart())) {
+            return Futures.immediateFailedFuture(UnsupportedOperationException("External start disabled in Settings"))
+        }
+        return resume()
+    }
 
     @Deprecated("Superseded by the isForPlayback overload")
     override fun onPlaybackResumption(
@@ -139,16 +195,14 @@ internal class LibrarySessionCallback(
         queue.toStartPosition()
     }
 
-    private fun BookQueue.toStartPosition() = MediaItemsWithStartPosition(items, start.fileIndex, start.positionMs)
+    /**
+     * "Hey Google, play <title> on Chapter": the item carries only a search query.
+     * An empty query ("play Chapter") resumes the last book.
+     */
+    private suspend fun voiceRequest(item: MediaItem): Long? {
+        val query = item.requestMetadata.searchQuery ?: return null
+        return if (query.isBlank()) loader.lastPlayedBookId() else browse.bestMatch(query)
+    }
 
-    private fun rootItem() = MediaItem.Builder()
-        .setMediaId(MediaIds.ROOT)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setIsBrowsable(true)
-                .setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS)
-                .build(),
-        )
-        .build()
+    private fun BookQueue.toStartPosition() = MediaItemsWithStartPosition(items, start.fileIndex, start.positionMs)
 }

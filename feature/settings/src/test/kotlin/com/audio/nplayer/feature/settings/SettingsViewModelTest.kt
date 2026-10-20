@@ -10,6 +10,9 @@ import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 import com.audio.nplayer.core.scanner.LibraryScanner
 import com.audio.nplayer.core.scanner.ScanState
+import com.audio.nplayer.feature.settings.backup.BackupFormatException
+import com.audio.nplayer.feature.settings.backup.BackupRepository
+import com.audio.nplayer.feature.settings.backup.ImportResult
 import com.audio.nplayer.feature.settings.tabs.TabsEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +40,9 @@ class SettingsViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm() = SettingsViewModel(repo, FakeScanner())
+    private val backups = FakeBackups()
+
+    private fun vm() = SettingsViewModel(repo, FakeScanner(), backups)
 
     @Test
     fun `display toggles take effect immediately`() = runTest(dispatcher) {
@@ -80,6 +85,27 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `export and import report their outcome once`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.export("content://doc/1")
+        assertEquals(listOf("content://doc/1"), backups.exported)
+        assertEquals(BackupEvent.Exported, vm.backupEvent.value)
+        vm.consumeBackupEvent()
+        assertEquals(null, vm.backupEvent.value)
+
+        vm.import("content://doc/2")
+        assertEquals(BackupEvent.Imported(ImportResult(2, 1, 3, 1)), vm.backupEvent.value)
+
+        backups.importResult = { throw BackupFormatException("nope") }
+        vm.import("content://doc/3")
+        assertEquals(BackupEvent.NotABackup, vm.backupEvent.value)
+
+        backups.importResult = { throw java.io.IOException("gone") }
+        vm.import("content://doc/4")
+        assertEquals(BackupEvent.Failed, vm.backupEvent.value)
+    }
+
+    @Test
     fun `tabs editor keeps Books first and visible`() {
         val tabs = LibraryTab.Default
         assertEquals(tabs, TabsEditor.setVisible(tabs, LibraryTab.BOOKS, false))
@@ -91,6 +117,13 @@ class SettingsViewModelTest {
         assertEquals(listOf(LibraryTab.BOOKS, LibraryTab.SERIES, LibraryTab.AUTHORS, LibraryTab.NARRATORS), moved.take(4))
         assertEquals(hidden, TabsEditor.move(hidden, LibraryTab.GENRES, 1)) // hidden tab: no-op
     }
+}
+
+private class FakeBackups : BackupRepository {
+    var importResult: () -> ImportResult = { ImportResult(2, 1, 3, 1) }
+    val exported = mutableListOf<String>()
+    override suspend fun export(destinationUri: String) { exported += destinationUri }
+    override suspend fun import(sourceUri: String): ImportResult = importResult()
 }
 
 private class FakeScanner : LibraryScanner {
@@ -118,6 +151,7 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = playback.update { it.copy(skipBackMs = backMs, skipForwardMs = forwardMs) }
     override suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long) = playback.update { it.copy(autoRewindMode = mode, fixedRewindMs = fixedMs) }
     override suspend fun setSleepSettings(settings: SleepSettings) { sleep.value = settings }
+    override suspend fun setAllowExternalStart(allowed: Boolean) = playback.update { it.copy(allowExternalStart = allowed) }
     override suspend fun setLibraryTabs(tabs: List<LibraryTab>) { this.tabs.value = tabs }
     override suspend fun setLibraryPrefs(prefs: LibraryPrefs) = Unit
     override suspend fun addRecentSearch(query: String) = Unit

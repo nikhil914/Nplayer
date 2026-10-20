@@ -109,6 +109,25 @@ internal class MediaControllerPlayerConnection @Inject constructor(
         c.play()
     }
 
+    override fun playFromSearch(query: String) = withController { c ->
+        c.setMediaItem(
+            MediaItem.Builder()
+                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery(query).build())
+                .build(),
+        )
+        c.prepare()
+        c.play()
+    }
+
+    override fun resume() = withController { c ->
+        if (c.mediaItemCount == 0) {
+            playFromSearch("")
+        } else {
+            c.prepareIfIdle()
+            c.play()
+        }
+    }
+
     override fun playPause() = withController { c ->
         if (c.isPlaying) {
             c.pause()

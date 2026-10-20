@@ -11,6 +11,9 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmark WHERE book_id = :bookId ORDER BY global_position_ms")
     fun observeForBook(bookId: Long): Flow<List<BookmarkEntity>>
 
+    @Query("SELECT * FROM bookmark ORDER BY book_id, global_position_ms")
+    suspend fun getAll(): List<BookmarkEntity>
+
     @Insert
     suspend fun insert(bookmark: BookmarkEntity): Long
 

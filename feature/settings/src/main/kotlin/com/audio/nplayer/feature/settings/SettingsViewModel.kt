@@ -10,7 +10,12 @@ import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 import com.audio.nplayer.core.scanner.LibraryScanner
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.audio.nplayer.feature.settings.backup.BackupFormatException
+import com.audio.nplayer.feature.settings.backup.BackupRepository
+import com.audio.nplayer.feature.settings.backup.ImportResult
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -24,11 +29,45 @@ data class SettingsUiState(
     val sleep: SleepSettings = SleepSettings(),
 )
 
+/** Outcome of an export/import, shown once as a snackbar. */
+sealed interface BackupEvent {
+    data object Exported : BackupEvent
+    data class Imported(val result: ImportResult) : BackupEvent
+    data object NotABackup : BackupEvent
+    data object Failed : BackupEvent
+}
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
+    private val backups: BackupRepository,
 ) : ViewModel() {
+
+    private val _backupEvent = MutableStateFlow<BackupEvent?>(null)
+    val backupEvent: StateFlow<BackupEvent?> = _backupEvent.asStateFlow()
+
+    fun export(uri: String) = runBackup { backups.export(uri); BackupEvent.Exported }
+
+    fun import(uri: String) = runBackup { BackupEvent.Imported(backups.import(uri)) }
+
+    fun consumeBackupEvent() {
+        _backupEvent.value = null
+    }
+
+    private fun runBackup(block: suspend () -> BackupEvent) {
+        viewModelScope.launch {
+            _backupEvent.value = try {
+                block()
+            } catch (e: BackupFormatException) {
+                BackupEvent.NotABackup
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                BackupEvent.Failed
+            }
+        }
+    }
 
     val uiState: StateFlow<SettingsUiState> =
         combine(settings.displaySettings, settings.playbackSettings, settings.sleepSettings, ::SettingsUiState)
@@ -49,6 +88,8 @@ class SettingsViewModel @Inject constructor(
     fun setSkipForward(ms: Long) = launchEdit {
         settings.setSkipIntervals(settings.playbackSettings.first().skipBackMs, ms)
     }
+
+    fun setAllowExternalStart(allowed: Boolean) = launchEdit { settings.setAllowExternalStart(allowed) }
 
     fun setAutoRewind(option: RewindOption) = launchEdit { settings.setAutoRewind(option.mode, option.fixedMs) }
 

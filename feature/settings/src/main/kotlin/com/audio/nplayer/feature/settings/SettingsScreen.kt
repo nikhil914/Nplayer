@@ -9,7 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.audio.nplayer.core.designsystem.component.CardGroup
+import com.audio.nplayer.core.designsystem.component.ConfirmDialog
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
 import com.audio.nplayer.core.designsystem.component.SwitchRow
@@ -49,16 +56,35 @@ internal class SettingsCallbacks(
     val onSkipBack: (Long) -> Unit = {},
     val onSkipForward: (Long) -> Unit = {},
     val onAutoRewind: (RewindOption) -> Unit = {},
+    val onAllowExternalStart: (Boolean) -> Unit = {},
     val onSleepDefault: (Int) -> Unit = {},
     val onSleepFade: (Boolean) -> Unit = {},
     val onSleepShake: (Boolean) -> Unit = {},
+    val onExport: () -> Unit = {},
+    val onImport: () -> Unit = {},
 )
 
 @Composable
 internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val backupEvent by viewModel.backupEvent.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(backupEvent) {
+        val event = backupEvent ?: return@LaunchedEffect
+        viewModel.consumeBackupEvent()
+        snackbar.showSnackbar(event.message(resources))
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
+        uri?.let { viewModel.export(it.toString()) }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.import(it.toString()) }
+    }
+    var confirmImport by rememberSaveable { mutableStateOf(false) }
     SettingsScreen(
         state = state,
+        snackbar = snackbar,
         navigation = navigation,
         callbacks = SettingsCallbacks(
             onRescan = viewModel::rescan,
@@ -69,31 +95,71 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onSkipBack = viewModel::setSkipBack,
             onSkipForward = viewModel::setSkipForward,
             onAutoRewind = viewModel::setAutoRewind,
+            onAllowExternalStart = viewModel::setAllowExternalStart,
             onSleepDefault = viewModel::setSleepDefault,
             onSleepFade = viewModel::setSleepFade,
             onSleepShake = viewModel::setSleepShake,
+            onExport = { exportLauncher.launch(backupFileName()) },
+            onImport = { confirmImport = true },
         ),
     )
+    if (confirmImport) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_import_title),
+            body = stringResource(R.string.settings_import_body),
+            confirmText = stringResource(R.string.settings_import_choose),
+            onConfirm = {
+                confirmImport = false
+                importLauncher.launch(arrayOf(BACKUP_MIME, "application/octet-stream", "text/plain"))
+            },
+            onDismiss = { confirmImport = false },
+        )
+    }
+}
+
+private const val BACKUP_MIME = "application/json"
+
+private fun backupFileName(): String =
+    "chapter-backup-" + java.time.LocalDate.now().toString() + ".json"
+
+private fun BackupEvent.message(resources: android.content.res.Resources): String = when (this) {
+    BackupEvent.Exported -> resources.getString(R.string.settings_export_done)
+    is BackupEvent.Imported -> if (result.booksMissing == 0) {
+        resources.getQuantityString(R.plurals.settings_import_done, result.booksMatched, result.booksMatched)
+    } else {
+        resources.getString(R.string.settings_import_done_partial, result.booksMatched, result.booksMissing)
+    }
+    BackupEvent.NotABackup -> resources.getString(R.string.settings_import_not_backup)
+    BackupEvent.Failed -> resources.getString(R.string.settings_backup_failed)
 }
 
 internal enum class SettingsDialog { THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT }
 
 @Composable
-internal fun SettingsScreen(state: SettingsUiState, navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
+internal fun SettingsScreen(
+    state: SettingsUiState,
+    navigation: SettingsNavigation,
+    callbacks: SettingsCallbacks,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val open = { d: SettingsDialog -> dialog = d }
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 
-    LargeTitleScaffold(title = stringResource(R.string.settings_title), onNavigateUp = navigation.onBack) { padding ->
+    LargeTitleScaffold(
+        title = stringResource(R.string.settings_title),
+        onNavigateUp = navigation.onBack,
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 24.dp),
         ) {
             item("library") { LibraryGroup(navigation, callbacks) }
-            item("playback") { PlaybackGroup(state, open) }
+            item("playback") { PlaybackGroup(state, callbacks, open) }
             item("sleep") { SleepGroup(state.sleep, callbacks, open) }
             item("display") { DisplayGroup(state, callbacks, open) }
-            item("data") { DataGroup() }
+            item("data") { DataGroup(callbacks) }
             item("about") { AboutGroup() }
         }
     }
@@ -111,7 +177,7 @@ private fun LibraryGroup(navigation: SettingsNavigation, callbacks: SettingsCall
 }
 
 @Composable
-private fun PlaybackGroup(state: SettingsUiState, open: (SettingsDialog) -> Unit) {
+private fun PlaybackGroup(state: SettingsUiState, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
     val playback = state.playback
     CardGroup(header = stringResource(R.string.settings_section_playback)) {
         row { ListRow(stringResource(R.string.settings_playback_speed), summary = speedLabel(playback.defaultSpeed), summaryIsValue = true, onClick = { open(SettingsDialog.SPEED) }) }
@@ -123,6 +189,14 @@ private fun PlaybackGroup(state: SettingsUiState, open: (SettingsDialog) -> Unit
                 summary = rewindLabel(RewindOption.of(playback)),
                 summaryIsValue = true,
                 onClick = { open(SettingsDialog.REWIND) },
+            )
+        }
+        row {
+            SwitchRow(
+                stringResource(R.string.settings_external_start),
+                playback.allowExternalStart,
+                callbacks.onAllowExternalStart,
+                summary = stringResource(R.string.settings_external_start_summary),
             )
         }
     }
@@ -176,11 +250,11 @@ private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, o
 }
 
 @Composable
-private fun DataGroup() {
-    val later = stringResource(R.string.settings_coming_soon)
+private fun DataGroup(callbacks: SettingsCallbacks) {
     CardGroup(header = stringResource(R.string.settings_section_data)) {
-        row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary) + " · " + later, enabled = false) }
-        row { ListRow(stringResource(R.string.settings_stats), summary = later, enabled = false) }
+        row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary), onClick = callbacks.onExport) }
+        row { ListRow(stringResource(R.string.settings_import), summary = stringResource(R.string.settings_import_summary), onClick = callbacks.onImport) }
+        row { ListRow(stringResource(R.string.settings_stats), summary = stringResource(R.string.settings_coming_soon), enabled = false) }
     }
 }
 

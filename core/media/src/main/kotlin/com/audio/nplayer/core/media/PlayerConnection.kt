@@ -27,6 +27,12 @@ interface PlayerConnection {
      */
     fun playBook(bookId: Long, startGlobalMs: Long? = null)
     fun playPause()
+
+    /** Plays the best match for a spoken/typed [query]; a blank query resumes the last book. */
+    fun playFromSearch(query: String)
+
+    /** Resumes whatever is loaded, or the last played book. */
+    fun resume()
     fun skipBack()
     fun skipForward()
 

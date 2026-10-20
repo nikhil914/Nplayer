@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="media_skip_back">Back 30 seconds</string>
-    <string name="media_skip_forward">Forward 30 seconds</string>
+    <plurals name="media_skip_back">
+        <item quantity="one">Back %1$d second</item>
+        <item quantity="other">Back %1$d seconds</item>
+    </plurals>
+    <plurals name="media_skip_forward">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
+
+    <!-- Android Auto / system media browser -->
+    <string name="browse_continue">Continue listening</string>
+    <string name="browse_books">Books</string>
+    <string name="browse_authors">Authors</string>
+    <string name="browse_collections">Collections</string>
+    <plurals name="browse_book_count">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
 </resources>
