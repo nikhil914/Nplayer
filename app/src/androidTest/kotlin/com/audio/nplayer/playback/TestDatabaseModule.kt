@@ -18,14 +18,27 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import javax.inject.Singleton
 
-/** Instrumented tests use an in-memory database shared by the test and PlaybackService. */
+/**
+ * Instrumented tests use ONE in-memory database for the whole test process.
+ * Hilt creates a new component per test, but PlaybackService (started by an earlier test or by
+ * MainActivity's PlayerConnection) outlives it and keeps the component it was created with —
+ * a per-component database would leave the service looking at an old, empty one.
+ * Tests call [reset] in @Before for isolation.
+ */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [DatabaseModule::class])
 object TestDatabaseModule {
+    @Volatile private var shared: ChapterDatabase? = null
+
     @Provides
     @Singleton
     fun db(@ApplicationContext context: Context): ChapterDatabase =
-        Room.inMemoryDatabaseBuilder(context, ChapterDatabase::class.java).build()
+        shared ?: synchronized(this) {
+            shared ?: Room.inMemoryDatabaseBuilder(context, ChapterDatabase::class.java).build().also { shared = it }
+        }
+
+    /** Empties every table (call off the main thread). */
+    fun reset(db: ChapterDatabase) = db.clearAllTables()
 
     @Provides fun libraryRootDao(db: ChapterDatabase): LibraryRootDao = db.libraryRootDao()
     @Provides fun bookDao(db: ChapterDatabase): BookDao = db.bookDao()
