@@ -29,6 +29,26 @@ interface BookDao {
     @Query("SELECT * FROM book WHERE id = :id")
     fun observeBook(id: Long): Flow<BookEntity?>
 
+    @Query("SELECT * FROM book WHERE id = :id")
+    suspend fun getById(id: Long): BookEntity?
+
+    /** Most recently played book that is still on disk (playback resumption, restore on start). */
+    @Query("SELECT * FROM book WHERE last_played_at IS NOT NULL AND is_missing = 0 ORDER BY last_played_at DESC LIMIT 1")
+    suspend fun getLastPlayed(): BookEntity?
+
+    @Query("SELECT * FROM book WHERE is_hidden = 0 AND is_missing = 0 ORDER BY last_played_at IS NULL, last_played_at DESC, title COLLATE NOCASE")
+    suspend fun getPlayable(): List<BookEntity>
+
+    /** Playback started: stamp last-played and move NOT_STARTED → IN_PROGRESS. */
+    @Query(
+        """
+        UPDATE book SET last_played_at = :now,
+            status = CASE WHEN status = 'NOT_STARTED' THEN 'IN_PROGRESS' ELSE status END
+        WHERE id = :id
+        """,
+    )
+    suspend fun markPlayed(id: Long, now: Long)
+
     @Query("SELECT * FROM book WHERE library_root_id = :rootId")
     suspend fun getForRoot(rootId: Long): List<BookEntity>
 

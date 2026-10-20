@@ -79,6 +79,7 @@ class LibraryViewModelTest {
 private class FakeRepository(override val books: Flow<List<BookListItem>>) : LibraryRepository {
     override val roots: Flow<List<LibraryRoot>> = MutableStateFlow(emptyList())
     override val bookCount: Flow<Int> = MutableStateFlow(0)
+    override fun observeBook(id: Long): Flow<com.audio.nplayer.core.model.Book?> = MutableStateFlow(null)
 }
 
 private class FakeScanner(override val state: Flow<ScanState>) : LibraryScanner {

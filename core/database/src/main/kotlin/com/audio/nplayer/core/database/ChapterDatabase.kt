@@ -6,6 +6,7 @@ import com.audio.nplayer.core.database.dao.BookDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
+import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.entity.BookEntity
 import com.audio.nplayer.core.database.entity.BookFileEntity
 import com.audio.nplayer.core.database.entity.BookmarkEntity
@@ -42,6 +43,7 @@ abstract class ChapterDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     abstract fun bookFileDao(): BookFileDao
     abstract fun chapterDao(): ChapterDao
+    abstract fun playbackPositionDao(): PlaybackPositionDao
 }
 
 /** All migrations, in order. Empty at v1. */
