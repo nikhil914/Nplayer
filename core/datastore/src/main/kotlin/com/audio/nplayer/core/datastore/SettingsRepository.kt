@@ -1,12 +1,15 @@
 package com.audio.nplayer.core.datastore
 
+import com.audio.nplayer.core.model.AutoRewindMode
 import com.audio.nplayer.core.model.DisplaySettings
+import com.audio.nplayer.core.model.LibraryTab
+import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.LibraryPrefs
 import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
-/** Settings access for the rest of the app. The full §7 surface is added in M7. */
+/** Settings access for the rest of the app (§7). */
 interface SettingsRepository {
     val displaySettings: Flow<DisplaySettings>
     val onboardingCompleted: Flow<Boolean>
@@ -14,12 +17,19 @@ interface SettingsRepository {
     val libraryPrefs: Flow<LibraryPrefs>
     /** Most recent first, max 10. */
     val recentSearches: Flow<List<String>>
+    val sleepSettings: Flow<SleepSettings>
+    /** Visible Library tabs in the user's order (Books is always first and visible). */
+    val libraryTabs: Flow<List<LibraryTab>>
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTrueBlack(enabled: Boolean)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setDefaultSpeed(speed: Float)
+    suspend fun setSkipIntervals(backMs: Long, forwardMs: Long)
+    suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long)
+    suspend fun setSleepSettings(settings: SleepSettings)
+    suspend fun setLibraryTabs(tabs: List<LibraryTab>)
     suspend fun setLibraryPrefs(prefs: LibraryPrefs)
     suspend fun addRecentSearch(query: String)
     suspend fun clearRecentSearches()

@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.audio.nplayer.core.database.dao.BookDao
 import com.audio.nplayer.core.database.dao.BookmarkDao
@@ -26,6 +27,7 @@ import com.audio.nplayer.core.media.service.await
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.NowPlaying
 import com.audio.nplayer.core.model.SeekJump
+import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -65,10 +68,20 @@ internal class MediaControllerPlayerConnection @Inject constructor(
     private val _seekJumps = MutableSharedFlow<SeekJump>(extraBufferCapacity = 4)
     override val seekJumps: SharedFlow<SeekJump> = _seekJumps.asSharedFlow()
 
+    private val _sleepTimer = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
+    override val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
+
     init {
         scope.launch(Dispatchers.Main) {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-            controller.value = runCatching { MediaController.Builder(context, token).buildAsync().await() }.getOrNull()
+            val listener = object : MediaController.Listener {
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
+                    _sleepTimer.value = SleepTimerSession.fromBundle(extras)
+                }
+            }
+            val built = runCatching { MediaController.Builder(context, token).setListener(listener).buildAsync().await() }.getOrNull()
+            built?.let { _sleepTimer.value = SleepTimerSession.fromBundle(it.sessionExtras) }
+            controller.value = built
         }
     }
 
@@ -148,6 +161,17 @@ internal class MediaControllerPlayerConnection @Inject constructor(
 
     override fun setRepeatChapter(enabled: Boolean) = withController {
         it.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    override fun setSleepTimer(minutes: Int) =
+        sendSleep(SleepTimerSession.SET_MINUTES, Bundle().apply { putInt(SleepTimerSession.ARG_MINUTES, minutes) })
+
+    override fun setSleepTimerEndOfChapter() = sendSleep(SleepTimerSession.SET_END_OF_CHAPTER)
+    override fun cancelSleepTimer() = sendSleep(SleepTimerSession.CANCEL)
+    override fun extendSleepTimer() = sendSleep(SleepTimerSession.EXTEND)
+
+    private fun sendSleep(action: String, args: Bundle = Bundle.EMPTY) = withController { c ->
+        c.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)
     }
 
     override fun addBookmark(note: String?) = withController { c ->

@@ -1,6 +1,12 @@
 package com.audio.nplayer.core.media.service
 
+import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
+import androidx.media3.session.SessionResult
+import com.audio.nplayer.core.media.SleepTimerSession
+import com.google.common.util.concurrent.Futures
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
@@ -27,6 +33,8 @@ import kotlinx.coroutines.CoroutineScope
 internal class LibrarySessionCallback(
     private val scope: CoroutineScope,
     private val loader: BookQueueLoader,
+    /** Handles the sleep-timer custom commands (see [SleepTimerSession]). */
+    private val onSleepCommand: (action: String, args: Bundle) -> Unit = { _, _ -> },
 ) : MediaLibrarySession.Callback {
 
     /**
@@ -37,9 +45,27 @@ internal class LibrarySessionCallback(
      */
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
         MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-            .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+            .setAvailableSessionCommands(sessionCommands())
             .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
             .build()
+
+    private fun sessionCommands(): SessionCommands =
+        MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+            .apply { SleepTimerSession.commands.forEach(::add) }
+            .build()
+
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> {
+        if (SleepTimerSession.commands.none { it.customAction == customCommand.customAction }) {
+            return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        }
+        onSleepCommand(customCommand.customAction, args)
+        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
 
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,

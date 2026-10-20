@@ -4,8 +4,14 @@
     <string name="player_collapse">Collapse player</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
-    <string name="player_forward_30">Forward 30 seconds</string>
-    <string name="player_rewind_30">Rewind 30 seconds</string>
+    <plurals name="player_forward_seconds">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
+    <plurals name="player_rewind_seconds">
+        <item quantity="one">Rewind %1$d second</item>
+        <item quantity="other">Rewind %1$d seconds</item>
+    </plurals>
     <string name="player_next_chapter">Next chapter</string>
     <string name="player_previous_chapter">Previous chapter</string>
     <string name="player_open">Open Now Playing</string>
@@ -52,4 +58,20 @@
 
     <string name="player_jumped_to">Jumped to %1$s</string>
     <string name="player_undo">Undo</string>
+
+    <string name="sleep_title">Sleep timer</string>
+    <plurals name="sleep_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="sleep_end_of_chapter">End of chapter</string>
+    <string name="sleep_end_of_chapter_short">Chapter end</string>
+    <string name="sleep_custom">Custom time</string>
+    <string name="sleep_custom_minutes">Minutes</string>
+    <string name="sleep_start">Start</string>
+    <string name="sleep_restart">Restart</string>
+    <string name="sleep_turn_off">Turn off</string>
+    <string name="sleep_paused_hint">Paused — counts down only while playing</string>
+    <string name="cd_sleep_timer_off">Sleep timer</string>
+    <string name="cd_sleep_timer_on">Sleep timer, %1$s</string>
 </resources>

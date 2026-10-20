@@ -53,6 +53,15 @@ class ChapterAwarePlayer(player: Player) : ForwardingPlayer(player) {
 
     fun currentChapterIndex(): Int = activeChapters().indexAtGlobal(globalPosition())
 
+    /** Global end of the chapter playing now; without chapters, the end of the current file. */
+    fun currentChapterEndMs(): Long? {
+        val chapters = activeChapters()
+        chapters.getOrNull(chapters.indexAtGlobal(globalPosition()))?.let { return it.globalEndMs }
+        val fileDuration = duration
+        if (fileDuration == androidx.media3.common.C.TIME_UNSET) return null
+        return currentMediaItem?.mediaMetadata?.extras.fileStartMs() + fileDuration
+    }
+
     fun seekToGlobal(globalMs: Long) {
         if (mediaItemCount == 0) return
         val total = bookDuration()

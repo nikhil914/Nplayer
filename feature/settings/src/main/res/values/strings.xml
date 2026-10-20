@@ -33,11 +33,7 @@
     <string name="settings_manage_tabs_summary">Reorder or hide Library tabs</string>
 
     <string name="settings_playback_speed">Default speed</string>
-    <string name="settings_playback_speed_summary">1.0×</string>
-    <string name="settings_playback_skip">Skip back / forward</string>
-    <string name="settings_playback_skip_summary">30 s / 30 s</string>
     <string name="settings_playback_rewind">Auto-rewind</string>
-    <string name="settings_playback_rewind_summary">Smart</string>
 
     <string name="settings_sleep_default">Default duration</string>
     <string name="settings_sleep_shake">Shake to extend</string>
@@ -66,4 +62,36 @@
     <string name="settings_hidden_books_summary">Books you hid from the library</string>
     <string name="settings_hidden_books_empty">No hidden books</string>
     <string name="settings_unhide">Unhide</string>
+
+    <string name="settings_skip_back">Skip back</string>
+    <string name="settings_skip_forward">Skip forward</string>
+    <string name="settings_speed_value">%1$s×</string>
+    <plurals name="settings_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="settings_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="settings_rewind_smart">Smart</string>
+    <string name="settings_rewind_off">Off</string>
+    <string name="settings_rewind_fixed">Always %1$d s</string>
+    <string name="settings_rewind_smart_explained">Smart rewinds more the longer playback was paused: nothing for under a minute, 5 s after a minute, 15 s after 10 minutes and 30 s after an hour.</string>
+    <string name="settings_sleep_fade">Fade out</string>
+    <string name="settings_sleep_fade_summary">Lower the volume over the last 30 seconds</string>
+    <string name="settings_sleep_shake_summary">Shake the phone to restart the timer, or within a minute after it stopped playback to resume</string>
+    <string name="tabs_title">Manage tabs</string>
+    <string name="tabs_always_shown">Always shown</string>
+    <string name="tabs_move_up">Move %1$s up</string>
+    <string name="tabs_move_down">Move %1$s down</string>
+    <string name="tabs_reset">Reset to default</string>
+    <string name="tabs_books">Books</string>
+    <string name="tabs_authors">Authors</string>
+    <string name="tabs_narrators">Narrators</string>
+    <string name="tabs_series">Series</string>
+    <string name="tabs_genres">Genres</string>
+    <string name="tabs_folders">Folders</string>
+    <string name="tabs_collections">Collections</string>
+    <string name="tabs_files">Files</string>
 </resources>

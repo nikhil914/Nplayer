@@ -5,11 +5,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.audio.nplayer.core.model.AutoRewindMode
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.LibraryFilter
 import com.audio.nplayer.core.model.LibraryPrefs
+import com.audio.nplayer.core.model.LibraryTab
+import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.LibrarySort
 import com.audio.nplayer.core.model.LibraryViewMode
 import com.audio.nplayer.core.model.PlaybackSettings
@@ -44,11 +48,47 @@ internal class PreferencesSettingsRepository @Inject constructor(
             PlaybackSettings(
                 defaultSpeed = prefs[Keys.DEFAULT_SPEED] ?: 1.0f,
                 autoRewindMode = AutoRewindMode.entries.firstOrNull { it.name == prefs[Keys.AUTO_REWIND] } ?: AutoRewindMode.SMART,
+                fixedRewindMs = prefs[Keys.FIXED_REWIND_MS] ?: PlaybackSettings().fixedRewindMs,
+                skipBackMs = prefs[Keys.SKIP_BACK_MS] ?: PlaybackSettings().skipBackMs,
+                skipForwardMs = prefs[Keys.SKIP_FORWARD_MS] ?: PlaybackSettings().skipForwardMs,
             )
         }
         .distinctUntilChanged()
 
     override suspend fun setDefaultSpeed(speed: Float) = edit { it[Keys.DEFAULT_SPEED] = speed }
+
+    override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = edit {
+        it[Keys.SKIP_BACK_MS] = backMs
+        it[Keys.SKIP_FORWARD_MS] = forwardMs
+    }
+
+    override suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long) = edit {
+        it[Keys.AUTO_REWIND] = mode.name
+        it[Keys.FIXED_REWIND_MS] = fixedMs
+    }
+
+    override val sleepSettings: Flow<SleepSettings> = dataStore.data
+        .map { prefs ->
+            val defaults = SleepSettings()
+            SleepSettings(
+                defaultMinutes = prefs[Keys.SLEEP_DEFAULT_MIN] ?: defaults.defaultMinutes,
+                fadeOut = prefs[Keys.SLEEP_FADE] ?: defaults.fadeOut,
+                shakeToExtend = prefs[Keys.SLEEP_SHAKE] ?: defaults.shakeToExtend,
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setSleepSettings(settings: SleepSettings) = edit {
+        it[Keys.SLEEP_DEFAULT_MIN] = settings.defaultMinutes
+        it[Keys.SLEEP_FADE] = settings.fadeOut
+        it[Keys.SLEEP_SHAKE] = settings.shakeToExtend
+    }
+
+    override val libraryTabs: Flow<List<LibraryTab>> = dataStore.data
+        .map { prefs -> LibraryTabsCodec.decode(prefs[Keys.LIBRARY_TABS]) }
+        .distinctUntilChanged()
+
+    override suspend fun setLibraryTabs(tabs: List<LibraryTab>) = edit { it[Keys.LIBRARY_TABS] = LibraryTabsCodec.encode(tabs) }
 
     override val libraryPrefs: Flow<LibraryPrefs> = dataStore.data
         .map { prefs ->
@@ -114,5 +154,12 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val LIBRARY_SORT = stringPreferencesKey("library_sort")
         val LIBRARY_VIEW = stringPreferencesKey("library_view")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val FIXED_REWIND_MS = longPreferencesKey("playback_fixed_rewind_ms")
+        val SKIP_BACK_MS = longPreferencesKey("playback_skip_back_ms")
+        val SKIP_FORWARD_MS = longPreferencesKey("playback_skip_forward_ms")
+        val SLEEP_DEFAULT_MIN = intPreferencesKey("sleep_default_minutes")
+        val SLEEP_FADE = booleanPreferencesKey("sleep_fade_out")
+        val SLEEP_SHAKE = booleanPreferencesKey("sleep_shake_to_extend")
+        val LIBRARY_TABS = stringPreferencesKey("library_tabs")
     }
 }

@@ -31,7 +31,10 @@ import com.audio.nplayer.feature.library.navigation.libraryScreen
 import com.audio.nplayer.feature.library.navigation.navigateToSearch
 import com.audio.nplayer.feature.library.navigation.onboardingScreen
 import com.audio.nplayer.feature.library.navigation.searchScreen
+import com.audio.nplayer.feature.settings.SettingsNavigation
 import com.audio.nplayer.feature.settings.navigation.hiddenBooksScreen
+import com.audio.nplayer.feature.settings.navigation.manageTabsScreen
+import com.audio.nplayer.feature.settings.navigation.navigateToManageTabs
 import com.audio.nplayer.feature.settings.navigation.libraryFoldersScreen
 import com.audio.nplayer.feature.settings.navigation.navigateToHiddenBooks
 import com.audio.nplayer.feature.settings.navigation.navigateToLibraryFolders
@@ -86,10 +89,14 @@ fun ChapterNavHost(
         bookScreen(onBack = navController::popBackStack, onEdit = navController::navigateToEditBook)
         editBookScreen(onBack = navController::popBackStack)
         settingsScreen(
-            onBack = navController::popBackStack,
-            onOpenLibraryFolders = { navController.navigateToLibraryFolders() },
-            onOpenHiddenBooks = { navController.navigateToHiddenBooks() },
+            SettingsNavigation(
+                onBack = { navController.popBackStack() },
+                onOpenLibraryFolders = { navController.navigateToLibraryFolders() },
+                onOpenHiddenBooks = { navController.navigateToHiddenBooks() },
+                onOpenManageTabs = { navController.navigateToManageTabs() },
+            ),
         )
+        manageTabsScreen(onBack = navController::popBackStack)
         hiddenBooksScreen(onBack = navController::popBackStack)
         libraryFoldersScreen(onBack = navController::popBackStack)
     }

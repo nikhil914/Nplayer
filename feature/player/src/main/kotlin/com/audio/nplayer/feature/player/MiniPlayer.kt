@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,7 @@ internal fun MiniPlayer(
     onPlayPause: () -> Unit,
     onForward: () -> Unit,
     modifier: Modifier = Modifier,
+    forwardSeconds: Int = 30,
     coverModifier: Modifier = Modifier,
     /** Swipe down on the mini player (only acted on while paused: hides it). */
     onSwipeDown: () -> Unit = {},
@@ -98,7 +100,10 @@ internal fun MiniPlayer(
                 }
                 PlayPauseButton(isPlaying = state.isPlaying, onClick = onPlayPause)
                 IconButton(onClick = onForward) {
-                    ChapterIconImage(ChapterIcons.Forward30, contentDescription = stringResource(R.string.player_forward_30))
+                    ChapterIconImage(
+                        skipForwardIcon(forwardSeconds),
+                        contentDescription = pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds),
+                    )
                 }
             }
             LinearProgressIndicator(

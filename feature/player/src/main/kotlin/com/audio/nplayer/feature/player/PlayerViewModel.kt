@@ -3,7 +3,11 @@ package com.audio.nplayer.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.database.repository.LibraryRepository
+import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.PlayerConnection
+import com.audio.nplayer.core.model.PlaybackSettings
+import com.audio.nplayer.core.model.SleepSettings
+import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.NowPlaying
@@ -29,6 +33,10 @@ data class PlayerUiState(
     val chapters: List<Chapter> = emptyList(),
     val bookmarks: List<Bookmark> = emptyList(),
     val currentChapterIndex: Int = -1,
+    val sleepTimer: SleepTimerState = SleepTimerState.Off,
+    val sleepDefaultMinutes: Int = SleepSettings().defaultMinutes,
+    val skipBackMs: Long = PlaybackSettings().skipBackMs,
+    val skipForwardMs: Long = PlaybackSettings().skipForwardMs,
 ) {
     val currentChapter: Chapter? get() = chapters.getOrNull(currentChapterIndex)
 
@@ -45,22 +53,34 @@ data class PlayerUiState(
 class PlayerViewModel @Inject constructor(
     private val connection: PlayerConnection,
     private val repository: LibraryRepository,
+    settings: SettingsRepository,
 ) : ViewModel() {
 
     private val bookId: Flow<Long?> = connection.nowPlaying.map { it?.bookId }.distinctUntilChanged()
+
+    private val extras: Flow<PlayerExtras> = combine(connection.sleepTimer, settings.sleepSettings, settings.playbackSettings) { timer, sleep, playback ->
+        PlayerExtras(timer, sleep.defaultMinutes, playback.skipBackMs, playback.skipForwardMs)
+    }
 
     val uiState: StateFlow<PlayerUiState> = combine(
         connection.nowPlaying,
         bookId.flatMapLatest { id -> id?.let(repository::observeChapters) ?: flowOf(emptyList()) },
         bookId.flatMapLatest { id -> id?.let(repository::observeBookmarks) ?: flowOf(emptyList()) },
-    ) { now, chapters, bookmarks ->
+        extras,
+    ) { now, chapters, bookmarks, x ->
         PlayerUiState(
             nowPlaying = now,
             chapters = chapters,
             bookmarks = bookmarks,
             currentChapterIndex = if (now == null) -1 else chapters.indexAtGlobal(now.globalPositionMs),
+            sleepTimer = x.sleepTimer,
+            sleepDefaultMinutes = x.sleepDefaultMinutes,
+            skipBackMs = x.skipBackMs,
+            skipForwardMs = x.skipForwardMs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerUiState())
+
+    private data class PlayerExtras(val sleepTimer: SleepTimerState, val sleepDefaultMinutes: Int, val skipBackMs: Long, val skipForwardMs: Long)
 
     val seekJumps: Flow<SeekJump> = connection.seekJumps
 
@@ -79,6 +99,11 @@ class PlayerViewModel @Inject constructor(
     fun addBookmark(note: String? = null) = connection.addBookmark(note)
     fun setRepeatChapter(enabled: Boolean) = connection.setRepeatChapter(enabled)
     fun restart() = uiState.value.nowPlaying?.bookId?.let(connection::restartBook)
+
+    fun setSleepTimer(minutes: Int) = connection.setSleepTimer(minutes)
+    fun setSleepTimerEndOfChapter() = connection.setSleepTimerEndOfChapter()
+    fun cancelSleepTimer() = connection.cancelSleepTimer()
+    fun extendSleepTimer() = connection.extendSleepTimer()
 
     fun updateBookmark(bookmark: Bookmark, title: String, note: String) {
         viewModelScope.launch { repository.updateBookmark(bookmark.id, title, note) }

@@ -1,36 +1,24 @@
 package com.audio.nplayer.feature.settings
 
 import android.os.Build
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -40,106 +28,138 @@ import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
 import com.audio.nplayer.core.designsystem.component.SwitchRow
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
-import com.audio.nplayer.core.model.DisplaySettings
+import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 
+/** Navigation out of Settings. */
+class SettingsNavigation(
+    val onBack: () -> Unit = {},
+    val onOpenLibraryFolders: () -> Unit = {},
+    val onOpenHiddenBooks: () -> Unit = {},
+    val onOpenManageTabs: () -> Unit = {},
+)
+
+/** Every change Settings can make. */
+internal class SettingsCallbacks(
+    val onRescan: () -> Unit = {},
+    val onThemeMode: (ThemeMode) -> Unit = {},
+    val onTrueBlack: (Boolean) -> Unit = {},
+    val onDynamicColor: (Boolean) -> Unit = {},
+    val onDefaultSpeed: (Float) -> Unit = {},
+    val onSkipBack: (Long) -> Unit = {},
+    val onSkipForward: (Long) -> Unit = {},
+    val onAutoRewind: (RewindOption) -> Unit = {},
+    val onSleepDefault: (Int) -> Unit = {},
+    val onSleepFade: (Boolean) -> Unit = {},
+    val onSleepShake: (Boolean) -> Unit = {},
+)
+
 @Composable
-internal fun SettingsRoute(onBack: () -> Unit, onOpenLibraryFolders: () -> Unit, onOpenHiddenBooks: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
-    val display by viewModel.display.collectAsStateWithLifecycle()
+internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
-        display = display,
-        onBack = onBack,
-        onOpenLibraryFolders = onOpenLibraryFolders,
-        onOpenHiddenBooks = onOpenHiddenBooks,
-        onRescan = viewModel::rescan,
-        onThemeMode = viewModel::setThemeMode,
-        onTrueBlack = viewModel::setTrueBlack,
-        onDynamicColor = viewModel::setDynamicColor,
+        state = state,
+        navigation = navigation,
+        callbacks = SettingsCallbacks(
+            onRescan = viewModel::rescan,
+            onThemeMode = viewModel::setThemeMode,
+            onTrueBlack = viewModel::setTrueBlack,
+            onDynamicColor = viewModel::setDynamicColor,
+            onDefaultSpeed = viewModel::setDefaultSpeed,
+            onSkipBack = viewModel::setSkipBack,
+            onSkipForward = viewModel::setSkipForward,
+            onAutoRewind = viewModel::setAutoRewind,
+            onSleepDefault = viewModel::setSleepDefault,
+            onSleepFade = viewModel::setSleepFade,
+            onSleepShake = viewModel::setSleepShake,
+        ),
     )
 }
 
+internal enum class SettingsDialog { THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT }
+
 @Composable
-internal fun SettingsScreen(
-    display: DisplaySettings,
-    onBack: () -> Unit,
-    onOpenLibraryFolders: () -> Unit,
-    onOpenHiddenBooks: () -> Unit,
-    onRescan: () -> Unit,
-    onThemeMode: (ThemeMode) -> Unit,
-    onTrueBlack: (Boolean) -> Unit,
-    onDynamicColor: (Boolean) -> Unit,
-) {
-    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
-    val comingSoon = stringResource(R.string.settings_coming_soon)
+internal fun SettingsScreen(state: SettingsUiState, navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
+    var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    val open = { d: SettingsDialog -> dialog = d }
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 
-    LargeTitleScaffold(title = stringResource(R.string.settings_title), onNavigateUp = onBack) { padding ->
+    LargeTitleScaffold(title = stringResource(R.string.settings_title), onNavigateUp = navigation.onBack) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 24.dp),
         ) {
-            item("library") {
-                CardGroup(header = stringResource(R.string.settings_section_library)) {
-                    row { ListRow(stringResource(R.string.settings_library_folders), summary = stringResource(R.string.settings_library_folders_summary), onClick = onOpenLibraryFolders) }
-                    row { ListRow(stringResource(R.string.settings_hidden_books), summary = stringResource(R.string.settings_hidden_books_summary), onClick = onOpenHiddenBooks) }
-                    row { ListRow(stringResource(R.string.settings_rescan_now), summary = stringResource(R.string.settings_rescan_now_summary), onClick = onRescan) }
-                    row { ListRow(stringResource(R.string.settings_manage_tabs), summary = stringResource(R.string.settings_manage_tabs_summary), enabled = false) }
-                }
-            }
-            item("playback") {
-                CardGroup(header = stringResource(R.string.settings_section_playback)) {
-                    row { ListRow(stringResource(R.string.settings_playback_speed), summary = stringResource(R.string.settings_playback_speed_summary), summaryIsValue = true, enabled = false) }
-                    row { ListRow(stringResource(R.string.settings_playback_skip), summary = stringResource(R.string.settings_playback_skip_summary), summaryIsValue = true, enabled = false) }
-                    row { ListRow(stringResource(R.string.settings_playback_rewind), summary = stringResource(R.string.settings_playback_rewind_summary), summaryIsValue = true, enabled = false) }
-                }
-            }
-            item("sleep") {
-                CardGroup(header = stringResource(R.string.settings_section_sleep)) {
-                    row { ListRow(stringResource(R.string.settings_sleep_default), summary = comingSoon, enabled = false) }
-                    row { ListRow(stringResource(R.string.settings_sleep_shake), summary = comingSoon, enabled = false) }
-                }
-            }
-            item("display") {
-                DisplayGroup(display, onOpenTheme = { showThemeDialog = true }, onTrueBlack = onTrueBlack, onDynamicColor = onDynamicColor)
-            }
-            item("data") {
-                CardGroup(header = stringResource(R.string.settings_section_data)) {
-                    row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary), enabled = false) }
-                    row { ListRow(stringResource(R.string.settings_stats), summary = comingSoon, enabled = false) }
-                }
-            }
+            item("library") { LibraryGroup(navigation, callbacks) }
+            item("playback") { PlaybackGroup(state, open) }
+            item("sleep") { SleepGroup(state.sleep, callbacks, open) }
+            item("display") { DisplayGroup(state, callbacks, open) }
+            item("data") { DataGroup() }
             item("about") { AboutGroup() }
         }
     }
+    SettingsDialogs(dialog, state, callbacks, onDismiss = { dialog = null })
+}
 
-    if (showThemeDialog) {
-        ThemeDialog(
-            current = display.themeMode,
-            onSelect = {
-                onThemeMode(it)
-                showThemeDialog = false
-            },
-            onDismiss = { showThemeDialog = false },
-        )
+@Composable
+private fun LibraryGroup(navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
+    CardGroup(header = stringResource(R.string.settings_section_library)) {
+        row { ListRow(stringResource(R.string.settings_library_folders), summary = stringResource(R.string.settings_library_folders_summary), onClick = navigation.onOpenLibraryFolders) }
+        row { ListRow(stringResource(R.string.settings_manage_tabs), summary = stringResource(R.string.settings_manage_tabs_summary), onClick = navigation.onOpenManageTabs) }
+        row { ListRow(stringResource(R.string.settings_hidden_books), summary = stringResource(R.string.settings_hidden_books_summary), onClick = navigation.onOpenHiddenBooks) }
+        row { ListRow(stringResource(R.string.settings_rescan_now), summary = stringResource(R.string.settings_rescan_now_summary), onClick = callbacks.onRescan) }
     }
 }
 
 @Composable
-private fun DisplayGroup(
-    display: DisplaySettings,
-    onOpenTheme: () -> Unit,
-    onTrueBlack: (Boolean) -> Unit,
-    onDynamicColor: (Boolean) -> Unit,
-) {
+private fun PlaybackGroup(state: SettingsUiState, open: (SettingsDialog) -> Unit) {
+    val playback = state.playback
+    CardGroup(header = stringResource(R.string.settings_section_playback)) {
+        row { ListRow(stringResource(R.string.settings_playback_speed), summary = speedLabel(playback.defaultSpeed), summaryIsValue = true, onClick = { open(SettingsDialog.SPEED) }) }
+        row { ListRow(stringResource(R.string.settings_skip_back), summary = secondsLabel(playback.skipBackMs), summaryIsValue = true, onClick = { open(SettingsDialog.SKIP_BACK) }) }
+        row { ListRow(stringResource(R.string.settings_skip_forward), summary = secondsLabel(playback.skipForwardMs), summaryIsValue = true, onClick = { open(SettingsDialog.SKIP_FORWARD) }) }
+        row {
+            ListRow(
+                stringResource(R.string.settings_playback_rewind),
+                summary = rewindLabel(RewindOption.of(playback)),
+                summaryIsValue = true,
+                onClick = { open(SettingsDialog.REWIND) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SleepGroup(sleep: SleepSettings, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+    CardGroup(header = stringResource(R.string.settings_section_sleep)) {
+        row {
+            ListRow(
+                stringResource(R.string.settings_sleep_default),
+                summary = pluralStringResource(R.plurals.settings_minutes, sleep.defaultMinutes, sleep.defaultMinutes),
+                summaryIsValue = true,
+                onClick = { open(SettingsDialog.SLEEP_DEFAULT) },
+            )
+        }
+        row {
+            SwitchRow(stringResource(R.string.settings_sleep_fade), sleep.fadeOut, callbacks.onSleepFade, summary = stringResource(R.string.settings_sleep_fade_summary))
+        }
+        row {
+            SwitchRow(stringResource(R.string.settings_sleep_shake), sleep.shakeToExtend, callbacks.onSleepShake, summary = stringResource(R.string.settings_sleep_shake_summary))
+        }
+    }
+}
+
+@Composable
+private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+    val display = state.display
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     CardGroup(header = stringResource(R.string.settings_section_display)) {
-        row { ListRow(stringResource(R.string.settings_theme), summary = stringResource(display.themeMode.labelRes), summaryIsValue = true, onClick = onOpenTheme) }
+        row { ListRow(stringResource(R.string.settings_theme), summary = stringResource(display.themeMode.labelRes), summaryIsValue = true, onClick = { open(SettingsDialog.THEME) }) }
         row {
             SwitchRow(
                 title = stringResource(R.string.settings_true_black),
                 summary = stringResource(R.string.settings_true_black_summary),
                 checked = display.trueBlack,
-                onCheckedChange = onTrueBlack,
+                onCheckedChange = callbacks.onTrueBlack,
                 enabled = display.themeMode != ThemeMode.LIGHT,
             )
         }
@@ -148,10 +168,19 @@ private fun DisplayGroup(
                 title = stringResource(R.string.settings_dynamic_color),
                 summary = stringResource(R.string.settings_dynamic_color_summary),
                 checked = display.dynamicColor && dynamicSupported,
-                onCheckedChange = onDynamicColor,
+                onCheckedChange = callbacks.onDynamicColor,
                 enabled = dynamicSupported,
             )
         }
+    }
+}
+
+@Composable
+private fun DataGroup() {
+    val later = stringResource(R.string.settings_coming_soon)
+    CardGroup(header = stringResource(R.string.settings_section_data)) {
+        row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary) + " · " + later, enabled = false) }
+        row { ListRow(stringResource(R.string.settings_stats), summary = later, enabled = false) }
     }
 }
 
@@ -167,42 +196,86 @@ private fun AboutGroup() {
 }
 
 @Composable
-private fun ThemeDialog(current: ThemeMode, onSelect: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = ChapterTheme.shapes.dialog,
-        containerColor = ChapterTheme.colors.sheet,
-        title = { Text(stringResource(R.string.settings_theme), style = ChapterTheme.typography.topBarTitle) },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                ThemeMode.entries.forEach { mode ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .selectable(selected = mode == current, role = Role.RadioButton, onClick = { onSelect(mode) }),
-                    ) {
-                        RadioButton(
-                            selected = mode == current,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(selectedColor = ChapterTheme.colors.accent),
-                        )
-                        Text(stringResource(mode.labelRes), style = ChapterTheme.typography.body, modifier = Modifier.padding(start = 16.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_cancel), color = ChapterTheme.colors.accent)
-            }
-        },
-    )
+private fun SettingsDialogs(dialog: SettingsDialog?, state: SettingsUiState, callbacks: SettingsCallbacks, onDismiss: () -> Unit) {
+    val resources = LocalResources.current
+    fun <T> pick(action: (T) -> Unit): (T) -> Unit = { action(it); onDismiss() }
+    when (dialog) {
+        null -> Unit
+        SettingsDialog.THEME -> RadioDialog(
+            title = stringResource(R.string.settings_theme),
+            options = ThemeMode.entries,
+            selected = state.display.themeMode,
+            label = { resources.getString(it.labelRes) },
+            onSelect = pick(callbacks.onThemeMode),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.SPEED -> RadioDialog(
+            title = stringResource(R.string.settings_playback_speed),
+            options = SettingsViewModel.SPEEDS,
+            selected = state.playback.defaultSpeed,
+            label = { resources.getString(R.string.settings_speed_value, formatSpeed(it)) },
+            onSelect = pick(callbacks.onDefaultSpeed),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.SKIP_BACK -> RadioDialog(
+            title = stringResource(R.string.settings_skip_back),
+            options = SettingsViewModel.SKIP_SECONDS.map { it * 1_000L },
+            selected = state.playback.skipBackMs,
+            label = { resources.getQuantityString(R.plurals.settings_seconds, (it / 1_000).toInt(), (it / 1_000).toInt()) },
+            onSelect = pick(callbacks.onSkipBack),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.SKIP_FORWARD -> RadioDialog(
+            title = stringResource(R.string.settings_skip_forward),
+            options = SettingsViewModel.SKIP_SECONDS.map { it * 1_000L },
+            selected = state.playback.skipForwardMs,
+            label = { resources.getQuantityString(R.plurals.settings_seconds, (it / 1_000).toInt(), (it / 1_000).toInt()) },
+            onSelect = pick(callbacks.onSkipForward),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.REWIND -> RadioDialog(
+            title = stringResource(R.string.settings_playback_rewind),
+            options = RewindOption.entries,
+            selected = RewindOption.of(state.playback),
+            label = { rewindText(it, resources) },
+            onSelect = pick(callbacks.onAutoRewind),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_rewind_smart_explained),
+        )
+        SettingsDialog.SLEEP_DEFAULT -> RadioDialog(
+            title = stringResource(R.string.settings_sleep_default),
+            options = SleepSettings.PRESET_MINUTES,
+            selected = state.sleep.defaultMinutes,
+            label = { resources.getQuantityString(R.plurals.settings_minutes, it, it) },
+            onSelect = pick(callbacks.onSleepDefault),
+            onDismiss = onDismiss,
+        )
+    }
 }
 
-private val ThemeMode.labelRes: Int
+@Composable
+private fun speedLabel(speed: Float) = stringResource(R.string.settings_speed_value, formatSpeed(speed))
+
+@Composable
+private fun secondsLabel(ms: Long): String {
+    val s = (ms / 1_000).toInt()
+    return pluralStringResource(R.plurals.settings_seconds, s, s)
+}
+
+@Composable
+private fun rewindLabel(option: RewindOption): String = rewindText(option, LocalResources.current)
+
+private fun rewindText(option: RewindOption, resources: android.content.res.Resources): String = when (option) {
+    RewindOption.SMART -> resources.getString(R.string.settings_rewind_smart)
+    RewindOption.OFF -> resources.getString(R.string.settings_rewind_off)
+    else -> resources.getString(R.string.settings_rewind_fixed, (option.fixedMs / 1_000).toInt())
+}
+
+/** "1.25", "1.5", "2" — no trailing zeros. */
+internal fun formatSpeed(speed: Float): String =
+    java.math.BigDecimal(speed.toDouble()).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+internal val ThemeMode.labelRes: Int
     get() = when (this) {
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
@@ -212,5 +285,5 @@ private val ThemeMode.labelRes: Int
 @PreviewLightDark
 @Composable
 private fun SettingsPreview() {
-    ChapterTheme { SettingsScreen(DisplaySettings(), {}, {}, {}, {}, {}, {}, {}) }
+    ChapterTheme { SettingsScreen(SettingsUiState(), SettingsNavigation(), SettingsCallbacks()) }
 }

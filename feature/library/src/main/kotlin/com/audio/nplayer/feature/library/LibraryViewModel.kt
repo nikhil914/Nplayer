@@ -97,8 +97,8 @@ class LibraryViewModel @Inject constructor(
     private val selection = MutableStateFlow(savedStateHandle.get<LongArray>(KEY_SELECTION)?.toSet().orEmpty())
     val events = MutableStateFlow<LibraryEvent?>(null)
 
-    private val libraryData = combine(repository.books, repository.roots, actions.collections, actions.files) { books, roots, collections, files ->
-        LibraryData(books, roots, collections, files)
+    private val libraryData = combine(repository.books, repository.roots, actions.collections, actions.files, settings.libraryTabs) { books, roots, collections, files, tabs ->
+        LibraryData(books, roots, collections, files, tabs)
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
@@ -109,7 +109,9 @@ class LibraryViewModel @Inject constructor(
         selection,
     ) { tab, data, scan, prefs, selected ->
         LibraryUiState(
-            selectedTab = tab,
+            tabs = data.tabs,
+            // A tab hidden in Settings → Manage tabs falls back to Books.
+            selectedTab = tab.takeIf { it in data.tabs } ?: LibraryTab.BOOKS,
             allBooks = data.books,
             prefs = prefs,
             scan = scan,
@@ -205,6 +207,7 @@ class LibraryViewModel @Inject constructor(
         val roots: List<LibraryRoot>,
         val collections: List<CollectionSummary>,
         val files: List<FileListItem>,
+        val tabs: List<LibraryTab>,
     )
 
     private companion object {
