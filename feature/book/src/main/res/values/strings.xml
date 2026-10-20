@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_title_placeholder">Book</string>
+    <string name="book_placeholder_title">Book details</string>
+    <string name="book_placeholder_body">Cover, chapters, bookmarks and progress for book #%1$d will appear here.</string>
+</resources>

@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -22,6 +23,22 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NPlayer"
+rootProject.name = "Chapter"
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 include(":app")
- 
+
+include(":core:model")
+include(":core:database")
+include(":core:datastore")
+include(":core:media")
+include(":core:scanner")
+include(":core:designsystem")
+
+include(":feature:library")
+include(":feature:book")
+include(":feature:player")
+include(":feature:settings")
+
+include(":widget")
