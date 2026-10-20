@@ -153,6 +153,9 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setSleepSettings(settings: SleepSettings) { sleep.value = settings }
     override suspend fun setAllowExternalStart(allowed: Boolean) = playback.update { it.copy(allowExternalStart = allowed) }
     override suspend fun setLibraryTabs(tabs: List<LibraryTab>) { this.tabs.value = tabs }
+    val rescan = MutableStateFlow(true)
+    override val rescanOnStart: Flow<Boolean> = rescan
+    override suspend fun setRescanOnStart(enabled: Boolean) { rescan.value = enabled }
     override suspend fun setLibraryPrefs(prefs: LibraryPrefs) = Unit
     override suspend fun addRecentSearch(query: String) = Unit
     override suspend fun clearRecentSearches() = Unit

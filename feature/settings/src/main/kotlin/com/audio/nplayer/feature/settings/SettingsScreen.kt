@@ -44,11 +44,13 @@ class SettingsNavigation(
     val onOpenLibraryFolders: () -> Unit = {},
     val onOpenHiddenBooks: () -> Unit = {},
     val onOpenManageTabs: () -> Unit = {},
+    val onOpenLicences: () -> Unit = {},
 )
 
 /** Every change Settings can make. */
 internal class SettingsCallbacks(
     val onRescan: () -> Unit = {},
+    val onRescanOnStart: (Boolean) -> Unit = {},
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onTrueBlack: (Boolean) -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
@@ -88,6 +90,7 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
         navigation = navigation,
         callbacks = SettingsCallbacks(
             onRescan = viewModel::rescan,
+            onRescanOnStart = viewModel::setRescanOnStart,
             onThemeMode = viewModel::setThemeMode,
             onTrueBlack = viewModel::setTrueBlack,
             onDynamicColor = viewModel::setDynamicColor,
@@ -155,24 +158,25 @@ internal fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 24.dp),
         ) {
-            item("library") { LibraryGroup(navigation, callbacks) }
+            item("library") { LibraryGroup(state, navigation, callbacks) }
             item("playback") { PlaybackGroup(state, callbacks, open) }
             item("sleep") { SleepGroup(state.sleep, callbacks, open) }
             item("display") { DisplayGroup(state, callbacks, open) }
             item("data") { DataGroup(callbacks) }
-            item("about") { AboutGroup() }
+            item("about") { AboutGroup(navigation) }
         }
     }
     SettingsDialogs(dialog, state, callbacks, onDismiss = { dialog = null })
 }
 
 @Composable
-private fun LibraryGroup(navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
+private fun LibraryGroup(state: SettingsUiState, navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
     CardGroup(header = stringResource(R.string.settings_section_library)) {
         row { ListRow(stringResource(R.string.settings_library_folders), summary = stringResource(R.string.settings_library_folders_summary), onClick = navigation.onOpenLibraryFolders) }
         row { ListRow(stringResource(R.string.settings_manage_tabs), summary = stringResource(R.string.settings_manage_tabs_summary), onClick = navigation.onOpenManageTabs) }
         row { ListRow(stringResource(R.string.settings_hidden_books), summary = stringResource(R.string.settings_hidden_books_summary), onClick = navigation.onOpenHiddenBooks) }
         row { ListRow(stringResource(R.string.settings_rescan_now), summary = stringResource(R.string.settings_rescan_now_summary), onClick = callbacks.onRescan) }
+        row { SwitchRow(stringResource(R.string.settings_rescan_on_start), state.rescanOnStart, callbacks.onRescanOnStart, summary = stringResource(R.string.settings_rescan_on_start_summary)) }
     }
 }
 
@@ -259,12 +263,12 @@ private fun DataGroup(callbacks: SettingsCallbacks) {
 }
 
 @Composable
-private fun AboutGroup() {
+private fun AboutGroup(navigation: SettingsNavigation) {
     val context = LocalContext.current
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     CardGroup(header = stringResource(R.string.settings_section_about)) {
         row { ListRow(stringResource(R.string.settings_version), summary = version, summaryIsValue = true) }
-        row { ListRow(stringResource(R.string.settings_licences), enabled = false) }
+        row { ListRow(stringResource(R.string.settings_licences), onClick = navigation.onOpenLicences) }
         row { ListRow(stringResource(R.string.settings_privacy), summary = stringResource(R.string.settings_privacy_summary)) }
     }
 }

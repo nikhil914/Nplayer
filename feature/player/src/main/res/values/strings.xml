@@ -74,4 +74,9 @@
     <string name="sleep_paused_hint">Paused — counts down only while playing</string>
     <string name="cd_sleep_timer_off">Sleep timer</string>
     <string name="cd_sleep_timer_on">Sleep timer, %1$s</string>
+    <string name="player_problem_missing">This book\'s file can\'t be found. It may have been moved or deleted, or its storage removed.</string>
+    <string name="player_problem_access">Chapter no longer has access to this book\'s folder. Reconnect it in Settings → Library folders.</string>
+    <string name="player_problem_unsupported">This file is damaged or in a format this device can\'t play.</string>
+    <string name="player_problem_other">Playback stopped because of an error.</string>
+    <string name="player_try_again">Try again</string>
 </resources>

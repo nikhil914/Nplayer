@@ -33,7 +33,9 @@ import com.audio.nplayer.feature.library.navigation.onboardingScreen
 import com.audio.nplayer.feature.library.navigation.searchScreen
 import com.audio.nplayer.feature.settings.SettingsNavigation
 import com.audio.nplayer.feature.settings.navigation.hiddenBooksScreen
+import com.audio.nplayer.feature.settings.navigation.licencesScreen
 import com.audio.nplayer.feature.settings.navigation.manageTabsScreen
+import com.audio.nplayer.feature.settings.navigation.navigateToLicences
 import com.audio.nplayer.feature.settings.navigation.navigateToManageTabs
 import com.audio.nplayer.feature.settings.navigation.libraryFoldersScreen
 import com.audio.nplayer.feature.settings.navigation.navigateToHiddenBooks
@@ -94,9 +96,11 @@ fun ChapterNavHost(
                 onOpenLibraryFolders = { navController.navigateToLibraryFolders() },
                 onOpenHiddenBooks = { navController.navigateToHiddenBooks() },
                 onOpenManageTabs = { navController.navigateToManageTabs() },
+                onOpenLicences = { navController.navigateToLicences() },
             ),
         )
         manageTabsScreen(onBack = navController::popBackStack)
+        licencesScreen(onBack = navController::popBackStack)
         hiddenBooksScreen(onBack = navController::popBackStack)
         libraryFoldersScreen(onBack = navController::popBackStack)
     }

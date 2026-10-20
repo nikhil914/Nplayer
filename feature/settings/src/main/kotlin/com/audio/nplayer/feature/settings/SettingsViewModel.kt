@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
+    val rescanOnStart: Boolean = true,
     val display: DisplaySettings = DisplaySettings(),
     val playback: PlaybackSettings = PlaybackSettings(),
     val sleep: SleepSettings = SleepSettings(),
@@ -70,10 +71,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(settings.displaySettings, settings.playbackSettings, settings.sleepSettings, ::SettingsUiState)
+        combine(settings.rescanOnStart, settings.displaySettings, settings.playbackSettings, settings.sleepSettings, ::SettingsUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun rescan() = scanner.requestScan(full = false)
+
+    fun setRescanOnStart(enabled: Boolean) = launchEdit { settings.setRescanOnStart(enabled) }
 
     fun setThemeMode(mode: ThemeMode) = launchEdit { settings.setThemeMode(mode) }
     fun setTrueBlack(enabled: Boolean) = launchEdit { settings.setTrueBlack(enabled) }

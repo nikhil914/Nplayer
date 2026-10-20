@@ -18,7 +18,20 @@ data class NowPlaying(
     val isEnded: Boolean = false,
     /** "Repeat chapter" is on. */
     val repeatChapter: Boolean = false,
+    /** Why playback stopped with an error, if it did (cleared by the next successful play). */
+    val problem: PlaybackProblem? = null,
 )
+
+/** Playback failures the UI explains in plain words. */
+enum class PlaybackProblem {
+    /** The file was deleted, moved, or its storage removed. */
+    FILE_MISSING,
+    /** Access to the folder was revoked. */
+    NO_ACCESS,
+    /** The file is damaged or in a format the device can't decode. */
+    UNSUPPORTED,
+    OTHER,
+}
 
 /** A recorded jump of more than a minute, offered for undo. */
 data class SeekJump(val bookId: Long, val fromGlobalMs: Long, val toGlobalMs: Long)

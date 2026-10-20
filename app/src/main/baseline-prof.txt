@@ -1,0 +1,7 @@
+# Baseline profile (hand-written; AGP expands the wildcards against the release dex).
+# Compiles the app's own code ahead of time on install so cold start, the first Library
+# scroll and opening Now Playing don't run interpreted. Library profiles (Compose, Media3,
+# Room…) are merged in automatically. Installed via androidx.profileinstaller (already a
+# transitive dependency of Compose) for sideloaded/CI builds too.
+HSPLcom/audio/nplayer/**->**(**)**
+Lcom/audio/nplayer/**;

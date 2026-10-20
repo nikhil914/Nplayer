@@ -95,6 +95,8 @@ internal class FakeSettings : SettingsRepository {
     override val libraryTabs = MutableStateFlow(com.audio.nplayer.core.model.LibraryTab.Default)
     override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = Unit
     override suspend fun setAllowExternalStart(allowed: Boolean) = Unit
+    override val rescanOnStart = MutableStateFlow(true)
+    override suspend fun setRescanOnStart(enabled: Boolean) { rescanOnStart.value = enabled }
     override suspend fun setAutoRewind(mode: com.audio.nplayer.core.model.AutoRewindMode, fixedMs: Long) = Unit
     override suspend fun setSleepSettings(settings: com.audio.nplayer.core.model.SleepSettings) { sleepSettings.value = settings }
     override suspend fun setLibraryTabs(tabs: List<com.audio.nplayer.core.model.LibraryTab>) { libraryTabs.value = tabs }

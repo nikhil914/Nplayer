@@ -91,6 +91,10 @@ internal class PreferencesSettingsRepository @Inject constructor(
         .map { prefs -> LibraryTabsCodec.decode(prefs[Keys.LIBRARY_TABS]) }
         .distinctUntilChanged()
 
+    override val rescanOnStart: Flow<Boolean> = dataStore.data.map { it[Keys.RESCAN_ON_START] ?: true }.distinctUntilChanged()
+
+    override suspend fun setRescanOnStart(enabled: Boolean) = edit { it[Keys.RESCAN_ON_START] = enabled }
+
     override suspend fun setLibraryTabs(tabs: List<LibraryTab>) = edit { it[Keys.LIBRARY_TABS] = LibraryTabsCodec.encode(tabs) }
 
     override val libraryPrefs: Flow<LibraryPrefs> = dataStore.data
@@ -164,6 +168,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val SLEEP_FADE = booleanPreferencesKey("sleep_fade_out")
         val SLEEP_SHAKE = booleanPreferencesKey("sleep_shake_to_extend")
         val LIBRARY_TABS = stringPreferencesKey("library_tabs")
+        val RESCAN_ON_START = booleanPreferencesKey("library_rescan_on_start")
         val ALLOW_EXTERNAL_START = booleanPreferencesKey("playback_allow_external_start")
     }
 }

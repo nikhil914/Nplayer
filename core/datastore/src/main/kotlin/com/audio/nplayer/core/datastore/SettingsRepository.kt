@@ -20,6 +20,8 @@ interface SettingsRepository {
     val sleepSettings: Flow<SleepSettings>
     /** Visible Library tabs in the user's order (Books is always first and visible). */
     val libraryTabs: Flow<List<LibraryTab>>
+    /** Incremental rescan when the app starts (default on). */
+    val rescanOnStart: Flow<Boolean>
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTrueBlack(enabled: Boolean)
@@ -31,6 +33,7 @@ interface SettingsRepository {
     suspend fun setSleepSettings(settings: SleepSettings)
     suspend fun setAllowExternalStart(allowed: Boolean)
     suspend fun setLibraryTabs(tabs: List<LibraryTab>)
+    suspend fun setRescanOnStart(enabled: Boolean)
     suspend fun setLibraryPrefs(prefs: LibraryPrefs)
     suspend fun addRecentSearch(query: String)
     suspend fun clearRecentSearches()

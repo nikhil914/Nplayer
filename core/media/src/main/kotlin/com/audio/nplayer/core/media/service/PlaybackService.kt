@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -24,6 +25,7 @@ import com.audio.nplayer.core.media.R
 import com.audio.nplayer.core.media.browse.BrowseLibrary
 import com.audio.nplayer.core.media.logic.AutoRewind
 import com.audio.nplayer.core.media.logic.FinishedRule
+import com.audio.nplayer.core.media.logic.PlaybackErrors
 import com.audio.nplayer.core.media.position.PositionStore
 import com.audio.nplayer.core.media.queue.BookQueueLoader
 import com.audio.nplayer.core.model.BookStatus
@@ -68,6 +70,8 @@ class PlaybackService : MediaLibraryService() {
     /** When playback was last paused by the user (or the saved position's time after a restart). */
     private var pausedAt: Long? = null
     private val finishedBooks = mutableSetOf<Long>()
+    /** Books this service marked Missing after a playback error (un-marked when they play again). */
+    private val markedMissing = mutableSetOf<Long>()
 
     override fun onCreate() {
         super.onCreate()
@@ -260,6 +264,9 @@ class PlaybackService : MediaLibraryService() {
             sleepTimer.onIsPlayingChanged(isPlaying)
             if (isPlaying) {
                 finishedBooks.clear()
+                player.currentBookId()?.takeIf(markedMissing::remove)?.let { id ->
+                    lifecycleScope.launch { bookDao.setMissing(listOf(id), false) } // the file is back
+                }
                 player.currentBookId()?.let(positions::markPlayed)
             } else if (!player.playWhenReady) {
                 // User/noisy/permanent-focus pause (not a transient focus loss, which resumes itself).
@@ -278,6 +285,21 @@ class PlaybackService : MediaLibraryService() {
             val bookId = mediaItem?.mediaMetadata?.extras.bookId()
             if (bookId != null && bookId != loadedBookId) onBookLoaded(bookId, mediaItem)
             player.notifyChapterChange(force = true)
+        }
+
+        /**
+         * A file vanished, access was revoked or the file can't be decoded: save, stop cleanly
+         * (the queue stays so Play retries), and mark the book Missing when its files are gone.
+         * Never crash or loop.
+         */
+        override fun onPlayerError(error: PlaybackException) {
+            positions.save(player)
+            val problem = PlaybackErrors.classify(error.errorCode)
+            val bookId = player.currentBookId() ?: return
+            if (PlaybackErrors.marksBookMissing(problem) && markedMissing.add(bookId)) {
+                lifecycleScope.launch { bookDao.setMissing(listOf(bookId), true) }
+            }
+            publishSnapshot()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
