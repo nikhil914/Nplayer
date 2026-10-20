@@ -3,6 +3,8 @@ package com.audio.nplayer.core.database
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.audio.nplayer.core.database.dao.BookDao
+import com.audio.nplayer.core.database.dao.BookmarkDao
+import com.audio.nplayer.core.database.dao.SeekHistoryDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
@@ -44,6 +46,8 @@ abstract class ChapterDatabase : RoomDatabase() {
     abstract fun bookFileDao(): BookFileDao
     abstract fun chapterDao(): ChapterDao
     abstract fun playbackPositionDao(): PlaybackPositionDao
+    abstract fun bookmarkDao(): BookmarkDao
+    abstract fun seekHistoryDao(): SeekHistoryDao
 }
 
 /** All migrations, in order. Empty at v1. */

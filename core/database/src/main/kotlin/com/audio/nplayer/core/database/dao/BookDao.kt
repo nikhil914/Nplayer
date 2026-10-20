@@ -49,6 +49,12 @@ interface BookDao {
     )
     suspend fun markPlayed(id: Long, now: Long)
 
+    @Query("UPDATE book SET playback_speed = :speed WHERE id = :id")
+    suspend fun setSpeed(id: Long, speed: Float?)
+
+    @Query("UPDATE book SET status = :status WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String)
+
     @Query("SELECT * FROM book WHERE library_root_id = :rootId")
     suspend fun getForRoot(rootId: Long): List<BookEntity>
 

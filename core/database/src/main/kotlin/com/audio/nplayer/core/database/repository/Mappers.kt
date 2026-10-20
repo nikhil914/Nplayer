@@ -3,10 +3,12 @@ package com.audio.nplayer.core.database.repository
 import com.audio.nplayer.core.database.dao.BookWithPosition
 import com.audio.nplayer.core.database.entity.BookEntity
 import com.audio.nplayer.core.database.entity.BookFileEntity
+import com.audio.nplayer.core.database.entity.BookmarkEntity
 import com.audio.nplayer.core.database.entity.ChapterEntity
 import com.audio.nplayer.core.database.entity.LibraryRootEntity
 import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.BookFile
+import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.BookListItem
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Chapter
@@ -37,4 +39,9 @@ fun LibraryRootEntity.toModel() = LibraryRoot(
     id = id, uri = uri, displayName = displayName,
     type = LibraryRootType.entries.firstOrNull { it.name == type } ?: LibraryRootType.SAF_TREE,
     addedAt = addedAt, accessLost = accessLost,
+)
+
+fun BookmarkEntity.toModel() = Bookmark(
+    id = id, bookId = bookId, fileId = fileId, positionMs = positionMs, globalPositionMs = globalPositionMs,
+    title = title, note = note, createdAt = createdAt,
 )

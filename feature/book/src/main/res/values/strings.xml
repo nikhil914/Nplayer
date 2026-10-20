@@ -4,7 +4,11 @@
     <string name="book_play">Play</string>
     <string name="book_resume">Resume</string>
     <string name="book_pause">Pause</string>
+    <string name="book_start_again">Start again</string>
+    <string name="book_finished">Finished</string>
     <string name="book_missing">This book\'s files are not available. Reconnect its folder or storage.</string>
     <string name="book_not_found">Book not found</string>
-    <string name="book_more_coming">Chapters, bookmarks and editing arrive in a later build.</string>
+    <string name="book_section_chapters">Chapters</string>
+    <string name="book_section_bookmarks">Bookmarks</string>
+    <string name="book_progress">%1$s of %2$s</string>
 </resources>

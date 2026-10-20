@@ -1,6 +1,9 @@
 package com.audio.nplayer.core.media
 
 import com.audio.nplayer.core.model.NowPlaying
+import com.audio.nplayer.core.model.SeekJump
+import com.audio.nplayer.core.model.SpeedScope
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -11,12 +14,31 @@ interface PlayerConnection {
     /** null when nothing is loaded (mini player hidden). Ticks while playing and subscribed. */
     val nowPlaying: StateFlow<NowPlaying?>
 
-    /** Plays [bookId] from its saved position (or keeps playing if it is already loaded). */
-    fun playBook(bookId: Long)
+    /** Large jumps (> 1 min) made through [seekToGlobal], for the "Jumped to … — Undo" snackbar. */
+    val seekJumps: SharedFlow<SeekJump>
+
+    /**
+     * Plays [bookId]. With [startGlobalMs] (chapter or bookmark tap) playback starts there,
+     * otherwise from the saved position. If the book is already loaded it just seeks/resumes.
+     */
+    fun playBook(bookId: Long, startGlobalMs: Long? = null)
     fun playPause()
-    fun seekBy(deltaMs: Long)
-    fun seekToGlobal(globalMs: Long)
+    fun skipBack()
+    fun skipForward()
+
+    /** Seeks on the book's global timeline. Jumps > 1 min are recorded for undo unless [recordJump] is false. */
+    fun seekToGlobal(globalMs: Long, recordJump: Boolean = true)
+    fun undoJump(jump: SeekJump)
     fun skipToNextChapter()
+
     /** Restarts the chapter if more than 3 s in, otherwise goes to the previous one. */
     fun skipToPreviousChapter()
+
+    fun setSpeed(speed: Float, scope: SpeedScope)
+
+    /** "Start again" for a finished book: position back to 0, status in progress, play. */
+    fun restartBook(bookId: Long)
+
+    /** Bookmark at the current position (title defaults to the chapter name). */
+    fun addBookmark(note: String? = null)
 }
