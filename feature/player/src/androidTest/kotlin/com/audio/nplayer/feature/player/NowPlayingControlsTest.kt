@@ -1,6 +1,7 @@
 package com.audio.nplayer.feature.player
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -68,6 +69,9 @@ class NowPlayingControlsTest {
         show()
         rule.onNodeWithText("The Storm").assertIsDisplayed()
         rule.onNodeWithContentDescription("Chapters and bookmarks").performClick()
-        rule.onNodeWithText("Landfall").assertIsDisplayed()
+        // The sheet animates in its own window; wait for its rows rather than asserting mid-animation.
+        rule.waitUntilAtLeastOneExists(hasText("Landfall"), timeoutMillis = 5_000)
+        rule.onNodeWithText("Landfall").assertExists()
+        rule.onNodeWithText("Bookmarks").assertExists()
     }
 }
