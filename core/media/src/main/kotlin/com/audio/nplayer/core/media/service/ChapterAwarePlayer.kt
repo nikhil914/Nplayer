@@ -97,6 +97,34 @@ class ChapterAwarePlayer(player: Player) : ForwardingPlayer(player) {
         return if (activeChapters().size > 1) base.buildUpon().addAll(*CHAPTER_COMMANDS).build() else base
     }
 
+    // ---- Repeat chapter (for language learners) ----
+    // Exposed as the standard repeat-one mode so any controller can toggle it; repeat-all is
+    // not offered (an audiobook stops at its end).
+    var repeatChapter: Boolean = false
+        private set
+
+    override fun setRepeatMode(repeatMode: Int) {
+        val enabled = repeatMode == Player.REPEAT_MODE_ONE
+        if (enabled == repeatChapter) return
+        repeatChapter = enabled
+        val events = Player.Events(FlagSet.Builder().add(Player.EVENT_REPEAT_MODE_CHANGED).build())
+        listeners.forEach {
+            it.onRepeatModeChanged(getRepeatMode())
+            it.onEvents(this, events)
+        }
+    }
+
+    override fun getRepeatMode(): Int = if (repeatChapter) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+
+    /** Called frequently while playing: loops back to the chapter start just before its end. */
+    fun enforceRepeatChapter() {
+        if (!repeatChapter) return
+        val chapters = activeChapters()
+        val index = chapters.indexAtGlobal(globalPosition())
+        val chapter = chapters.getOrNull(index) ?: return
+        if (globalPosition() >= chapter.globalEndMs - REPEAT_LEAD_MS) seekToGlobal(chapter.globalStartMs)
+    }
+
     // ---- Auto-rewind hook ----
     override fun play() {
         if (!playWhenReady) beforeResume?.invoke()
@@ -145,6 +173,7 @@ class ChapterAwarePlayer(player: Player) : ForwardingPlayer(player) {
     }
 
     private companion object {
+        const val REPEAT_LEAD_MS = 250L
         val CHAPTER_COMMANDS = intArrayOf(
             Player.COMMAND_SEEK_TO_NEXT,
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,

@@ -16,6 +16,8 @@ data class NowPlaying(
     val speed: Float,
     /** Playback reached the end of the book. */
     val isEnded: Boolean = false,
+    /** "Repeat chapter" is on. */
+    val repeatChapter: Boolean = false,
 )
 
 /** A recorded jump of more than a minute, offered for undo. */

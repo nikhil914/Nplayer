@@ -1,0 +1,73 @@
+package com.audio.nplayer.feature.player
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.model.SpeedScope
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NowPlayingControlsTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+    private val actions = NowPlayingActions(
+        onPlayPause = { calls += "playPause" },
+        onSkipBack = { calls += "back" },
+        onSkipForward = { calls += "forward" },
+        onNextChapter = { calls += "next" },
+        onPreviousChapter = { calls += "previous" },
+        onSpeed = { speed, scope -> calls += "speed:$speed:$scope" },
+        onAddBookmark = { calls += "bookmark" },
+        onRepeatChapter = { calls += "repeat:$it" },
+    )
+
+    private fun show(dark: Boolean = false) = rule.setContent {
+        ChapterTheme(darkTheme = dark) { NowPlayingScreen(PreviewPlayerState, actions) }
+    }
+
+    @Test
+    fun transportControlsAreLabelledAndWired() {
+        show()
+        rule.onNodeWithContentDescription("Pause").performClick() // preview state is playing
+        rule.onNodeWithContentDescription("Rewind 30 seconds").performClick()
+        rule.onNodeWithContentDescription("Forward 30 seconds").performClick()
+        rule.onNodeWithContentDescription("Next chapter").performClick()
+        rule.onNodeWithContentDescription("Previous chapter").performClick()
+        assertEquals(listOf("playPause", "back", "forward", "next", "previous"), calls)
+    }
+
+    @Test
+    fun speedSheetAppliesToThisBook() {
+        show()
+        rule.onNodeWithContentDescription("Playback speed 1.25×").performClick()
+        rule.onNodeWithText("1.5").performClick()
+        rule.onNodeWithText("This book only").performClick()
+        assertEquals(listOf("speed:1.5:${SpeedScope.THIS_BOOK}"), calls)
+    }
+
+    @Test
+    fun bookmarkAndRepeatChapter() {
+        show(dark = true)
+        rule.onNodeWithContentDescription("Add bookmark. Long press to add with a note.").performClick()
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Repeat chapter").performClick()
+        assertEquals(listOf("bookmark", "repeat:true"), calls)
+    }
+
+    @Test
+    fun currentChapterAndChaptersSheet() {
+        show()
+        rule.onNodeWithText("The Storm").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Chapters and bookmarks").performClick()
+        rule.onNodeWithText("Landfall").assertIsDisplayed()
+    }
+}

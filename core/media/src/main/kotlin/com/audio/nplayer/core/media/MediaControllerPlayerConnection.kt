@@ -146,6 +146,10 @@ internal class MediaControllerPlayerConnection @Inject constructor(
         }
     }
 
+    override fun setRepeatChapter(enabled: Boolean) = withController {
+        it.repeatMode = if (enabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
     override fun addBookmark(note: String?) = withController { c ->
         val extras = c.currentMediaItem?.mediaMetadata?.extras
         val bookId = extras.bookId() ?: return@withController
@@ -227,6 +231,7 @@ internal class MediaControllerPlayerConnection @Inject constructor(
             totalDurationMs = extras.bookDurationMs(),
             speed = playbackParameters.speed,
             isEnded = playbackState == Player.STATE_ENDED,
+            repeatChapter = repeatMode == Player.REPEAT_MODE_ONE,
         )
     }
 
