@@ -32,6 +32,12 @@ class CoverResolver @Inject constructor(@ApplicationContext private val context:
         return pickFolderImage(folderImages)?.uri
     }
 
+    /** Saves a user-chosen image (gallery or folder) as the book's cover. Off the main thread. */
+    fun importImage(bookKey: String, imageUri: String): String? = runCatching {
+        val bytes = context.contentResolver.openInputStream(Uri.parse(imageUri))?.use { it.readBytes() } ?: return null
+        saveEmbedded("user:$bookKey", bytes)
+    }.getOrNull()
+
     /** Deletes cached covers no book references any more. */
     fun deleteUnreferenced(referenced: Set<String>) {
         coversDir.listFiles()?.forEach { f ->

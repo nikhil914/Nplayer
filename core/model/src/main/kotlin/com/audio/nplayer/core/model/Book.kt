@@ -25,6 +25,8 @@ data class Book(
     val playbackSpeed: Float?,
     val isFavorite: Boolean,
     val isMissing: Boolean,
+    /** The library folder (or device storage) this book was found in. */
+    val libraryRootId: Long = 0,
 )
 
 enum class BookStatus { NOT_STARTED, IN_PROGRESS, FINISHED }

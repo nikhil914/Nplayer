@@ -49,6 +49,38 @@ interface BookDao {
     )
     suspend fun markPlayed(id: Long, now: Long)
 
+    @Query("UPDATE book SET is_favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    @Query("UPDATE book SET is_hidden = :hidden WHERE id IN (:ids)")
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean)
+
+    @Query("UPDATE book SET status = :status WHERE id IN (:ids)")
+    suspend fun setStatuses(ids: List<Long>, status: String)
+
+    @Query("DELETE FROM book WHERE id IN (:ids)")
+    suspend fun delete(ids: List<Long>)
+
+    @Query("SELECT * FROM book WHERE is_hidden = 1 ORDER BY title COLLATE NOCASE")
+    fun observeHidden(): Flow<List<BookEntity>>
+
+    /** User edits; [editedMask] fields are protected from future scans. */
+    @Query(
+        """
+        UPDATE book SET title = :title, author = :author, narrator = :narrator, series = :series,
+            series_index = :seriesIndex, cover_uri = :coverUri,
+            user_edited_fields = user_edited_fields | :editedMask
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateDetails(
+        id: Long, title: String, author: String?, narrator: String?, series: String?, seriesIndex: Float?,
+        coverUri: String?, editedMask: Int,
+    )
+
+    @Query("UPDATE playback_position SET position_ms = 0, global_position_ms = 0 WHERE book_id IN (:ids)")
+    suspend fun zeroPositions(ids: List<Long>)
+
     @Query("UPDATE book SET playback_speed = :speed WHERE id = :id")
     suspend fun setSpeed(id: Long, speed: Float?)
 

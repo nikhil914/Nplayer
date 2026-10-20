@@ -1,23 +1,27 @@
 package com.audio.nplayer.feature.book
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import com.audio.nplayer.core.database.repository.LibraryActions
 import com.audio.nplayer.core.database.repository.LibraryRepository
 import com.audio.nplayer.core.media.PlayerConnection
 import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
+import com.audio.nplayer.core.model.CollectionSummary
 import com.audio.nplayer.core.model.indexAtGlobal
-import com.audio.nplayer.feature.book.navigation.BookDestination
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 sealed interface BookDetailUiState {
     data object Loading : BookDetailUiState
@@ -35,14 +39,25 @@ sealed interface BookDetailUiState {
     ) : BookDetailUiState
 }
 
-@HiltViewModel
-class BookDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+/** One-shot outcomes the screen reacts to. */
+enum class BookDetailEvent { HIDDEN, PROGRESS_RESET, ADDED_TO_COLLECTION }
+
+/**
+ * Assisted by book id so the same ViewModel serves the full-screen route and the
+ * large-screen detail pane (where there is no route to read the id from).
+ */
+@HiltViewModel(assistedFactory = BookDetailViewModel.Factory::class)
+class BookDetailViewModel @AssistedInject constructor(
+    @Assisted val bookId: Long,
     repository: LibraryRepository,
+    private val actions: LibraryActions,
     private val player: PlayerConnection,
 ) : ViewModel() {
 
-    val bookId: Long = savedStateHandle.toRoute<BookDestination>().bookId
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: Long): BookDetailViewModel
+    }
 
     val uiState: StateFlow<BookDetailUiState> = combine(
         repository.observeBook(bookId),
@@ -63,6 +78,16 @@ class BookDetailViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookDetailUiState.Loading)
 
+    val collections: StateFlow<List<CollectionSummary>> =
+        actions.collections.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _events = MutableStateFlow<BookDetailEvent?>(null)
+    val events: StateFlow<BookDetailEvent?> = _events.asStateFlow()
+
+    fun consumeEvent() {
+        _events.value = null
+    }
+
     fun onPlayClicked() {
         val state = uiState.value as? BookDetailUiState.Ready ?: return
         when {
@@ -76,4 +101,37 @@ class BookDetailViewModel @Inject constructor(
     fun playChapter(chapter: Chapter) = player.playBook(bookId, chapter.globalStartMs)
 
     fun playBookmark(bookmark: Bookmark) = player.playBook(bookId, bookmark.globalPositionMs)
+
+    fun toggleFavorite() {
+        val book = (uiState.value as? BookDetailUiState.Ready)?.book ?: return
+        viewModelScope.launch { actions.setFavorite(bookId, !book.isFavorite) }
+    }
+
+    fun markFinished() = launch { actions.markFinished(listOf(bookId)) }
+
+    fun markUnfinished() = launch { actions.markUnfinished(listOf(bookId)) }
+
+    fun resetProgress() = launch {
+        actions.resetProgress(listOf(bookId))
+        _events.value = BookDetailEvent.PROGRESS_RESET
+    }
+
+    fun hide() = launch {
+        actions.setHidden(listOf(bookId), hidden = true)
+        _events.value = BookDetailEvent.HIDDEN
+    }
+
+    fun addToCollection(collectionId: Long) = launch {
+        actions.addToCollection(collectionId, listOf(bookId))
+        _events.value = BookDetailEvent.ADDED_TO_COLLECTION
+    }
+
+    fun createCollection(name: String) = launch {
+        actions.createCollection(name, listOf(bookId))
+        _events.value = BookDetailEvent.ADDED_TO_COLLECTION
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
 }

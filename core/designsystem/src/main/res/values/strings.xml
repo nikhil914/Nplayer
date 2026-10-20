@@ -5,6 +5,8 @@
 
     <string name="cd_more_options">More options</string>
     <string name="cd_search">Search</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_save">Save</string>
     <string name="cd_back">Navigate up</string>
 
     <!-- Durations -->

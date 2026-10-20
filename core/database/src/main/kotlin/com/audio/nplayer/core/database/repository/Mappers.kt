@@ -20,7 +20,7 @@ fun BookEntity.toModel() = Book(
     genre = genre, year = year, description = description, rootUri = rootUri, coverUri = coverUri,
     totalDurationMs = totalDurationMs, addedAt = addedAt, lastPlayedAt = lastPlayedAt,
     status = BookStatus.entries.firstOrNull { it.name == status } ?: BookStatus.NOT_STARTED,
-    playbackSpeed = playbackSpeed, isFavorite = isFavorite, isMissing = isMissing,
+    playbackSpeed = playbackSpeed, isFavorite = isFavorite, isMissing = isMissing, libraryRootId = libraryRootId,
 )
 
 fun BookWithPosition.toModel() = BookListItem(book = book.toModel(), globalPositionMs = globalPositionMs)

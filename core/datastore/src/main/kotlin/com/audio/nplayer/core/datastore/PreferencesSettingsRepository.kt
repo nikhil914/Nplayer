@@ -8,6 +8,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.audio.nplayer.core.model.AutoRewindMode
 import com.audio.nplayer.core.model.DisplaySettings
+import com.audio.nplayer.core.model.LibraryFilter
+import com.audio.nplayer.core.model.LibraryPrefs
+import com.audio.nplayer.core.model.LibrarySort
+import com.audio.nplayer.core.model.LibraryViewMode
 import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +50,38 @@ internal class PreferencesSettingsRepository @Inject constructor(
 
     override suspend fun setDefaultSpeed(speed: Float) = edit { it[Keys.DEFAULT_SPEED] = speed }
 
+    override val libraryPrefs: Flow<LibraryPrefs> = dataStore.data
+        .map { prefs ->
+            LibraryPrefs(
+                filter = enumOr(prefs[Keys.LIBRARY_FILTER], LibraryFilter.ALL),
+                sort = enumOr(prefs[Keys.LIBRARY_SORT], LibrarySort.RECENTLY_PLAYED),
+                viewMode = enumOr(prefs[Keys.LIBRARY_VIEW], LibraryViewMode.LIST),
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setLibraryPrefs(prefs: LibraryPrefs) = edit {
+        it[Keys.LIBRARY_FILTER] = prefs.filter.name
+        it[Keys.LIBRARY_SORT] = prefs.sort.name
+        it[Keys.LIBRARY_VIEW] = prefs.viewMode.name
+    }
+
+    override val recentSearches: Flow<List<String>> = dataStore.data
+        .map { prefs -> prefs[Keys.RECENT_SEARCHES]?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty() }
+        .distinctUntilChanged()
+
+    override suspend fun addRecentSearch(query: String) = edit { prefs ->
+        val q = query.trim().replace(SEPARATOR, " ")
+        if (q.isEmpty()) return@edit
+        val current = prefs[Keys.RECENT_SEARCHES]?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty()
+        prefs[Keys.RECENT_SEARCHES] = (listOf(q) + current.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT).joinToString(SEPARATOR)
+    }
+
+    override suspend fun clearRecentSearches() = edit { it.remove(Keys.RECENT_SEARCHES) }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
     override suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
 
     override suspend fun setTrueBlack(enabled: Boolean) = edit { it[Keys.TRUE_BLACK] = enabled }
@@ -62,6 +98,11 @@ internal class PreferencesSettingsRepository @Inject constructor(
     private fun String?.toThemeMode(): ThemeMode =
         ThemeMode.entries.firstOrNull { it.name == this } ?: ThemeMode.SYSTEM
 
+    private companion object {
+        const val SEPARATOR = "\u001F"
+        const val MAX_RECENT = 10
+    }
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("display_theme_mode")
         val TRUE_BLACK = booleanPreferencesKey("display_true_black")
@@ -69,5 +110,9 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val DEFAULT_SPEED = floatPreferencesKey("playback_default_speed")
         val AUTO_REWIND = stringPreferencesKey("playback_auto_rewind")
+        val LIBRARY_FILTER = stringPreferencesKey("library_filter")
+        val LIBRARY_SORT = stringPreferencesKey("library_sort")
+        val LIBRARY_VIEW = stringPreferencesKey("library_view")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }
 }

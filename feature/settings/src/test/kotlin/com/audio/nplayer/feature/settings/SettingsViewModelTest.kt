@@ -59,4 +59,9 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setOnboardingCompleted(completed: Boolean) { onboarding.value = completed }
     override val playbackSettings: Flow<com.audio.nplayer.core.model.PlaybackSettings> = MutableStateFlow(com.audio.nplayer.core.model.PlaybackSettings())
     override suspend fun setDefaultSpeed(speed: Float) = Unit
+    override val libraryPrefs: Flow<com.audio.nplayer.core.model.LibraryPrefs> = MutableStateFlow(com.audio.nplayer.core.model.LibraryPrefs())
+    override val recentSearches: Flow<List<String>> = MutableStateFlow(emptyList())
+    override suspend fun setLibraryPrefs(prefs: com.audio.nplayer.core.model.LibraryPrefs) = Unit
+    override suspend fun addRecentSearch(query: String) = Unit
+    override suspend fun clearRecentSearches() = Unit
 }
