@@ -12,4 +12,7 @@ interface PlaybackPositionDao {
 
     @Query("SELECT * FROM playback_position WHERE book_id = :bookId")
     suspend fun get(bookId: Long): PlaybackPositionEntity?
+
+    @Query("DELETE FROM playback_position WHERE book_id = :bookId")
+    suspend fun delete(bookId: Long)
 }

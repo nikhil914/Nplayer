@@ -11,4 +11,35 @@
     <string name="player_open">Open Now Playing</string>
     <string name="player_nothing_playing">Nothing playing</string>
     <string name="player_chapter_of">Chapter %1$d of %2$d</string>
+    <string name="player_start_again">Start again</string>
+    <string name="player_finished">You finished this book</string>
+
+    <string name="player_time_remaining">-%1$s</string>
+    <string name="player_mode_chapter">Chapter</string>
+    <string name="player_mode_book">Book</string>
+    <string name="cd_toggle_progress_mode">Switch between chapter and whole-book progress</string>
+    <string name="cd_seek_slider">Playback position</string>
+
+    <string name="player_speed">Speed</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_speed_this_book">This book only</string>
+    <string name="player_speed_default">Set as default</string>
+    <string name="cd_speed">Playback speed %1$s×</string>
+
+    <string name="player_chapters">Chapters</string>
+    <string name="player_bookmarks">Bookmarks</string>
+    <string name="cd_chapters">Chapters and bookmarks</string>
+    <string name="player_add_bookmark">Add bookmark</string>
+    <string name="cd_add_bookmark">Add bookmark. Long press to add with a note.</string>
+    <string name="player_bookmark_added">Bookmark added</string>
+    <string name="player_bookmarks_empty">No bookmarks yet. Tap the bookmark button while listening.</string>
+    <string name="player_bookmark_title">Title</string>
+    <string name="player_bookmark_note">Note</string>
+    <string name="player_bookmark_edit">Edit bookmark</string>
+    <string name="player_save">Save</string>
+    <string name="player_cancel">Cancel</string>
+    <string name="player_delete">Delete</string>
+
+    <string name="player_jumped_to">Jumped to %1$s</string>
+    <string name="player_undo">Undo</string>
 </resources>

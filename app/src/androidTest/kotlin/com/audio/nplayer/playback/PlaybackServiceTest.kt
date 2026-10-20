@@ -24,7 +24,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -33,7 +35,8 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class PlaybackServiceTest {
 
-    @get:Rule val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(90)
 
     @Inject lateinit var db: ChapterDatabase
 
@@ -48,9 +51,13 @@ class PlaybackServiceTest {
 
     @After fun tearDown() = runBlocking { release() }
 
-    private suspend fun connect(): MediaController = withContext(Dispatchers.Main) {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        MediaController.Builder(context, token).buildAsync().get().also { controller = it }
+    // Build on the main thread, but wait for the connection off it: the controller connects
+    // via the main looper, so blocking main on get() would deadlock.
+    private suspend fun connect(): MediaController {
+        val future = withContext(Dispatchers.Main) {
+            MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+        }
+        return withContext(Dispatchers.IO) { future.get(15, TimeUnit.SECONDS) }.also { controller = it }
     }
 
     private suspend fun release() = withContext(Dispatchers.Main) {
@@ -130,6 +137,56 @@ class PlaybackServiceTest {
         waitUntil(message = "restored") { onMain { playbackState != Player.STATE_IDLE && currentMediaItemIndex == 1 } }
         val restored = onMain { currentPosition }
         assertTrue("restored at $restored, expected 6000 ± 1000", abs(restored - 6_000) <= 1_000)
+    }
+
+    @Test
+    fun nextAndPreviousActOnChapters() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { seekToNext() }
+        waitUntil(message = "next chapter") { onMain { currentMediaItemIndex == 1 && currentPosition < 1_500 } }
+        // Session metadata carries the current chapter.
+        waitUntil(message = "chapter metadata") { onMain { mediaMetadata.title?.toString() == "Part 2" && mediaMetadata.trackNumber == 2 } }
+        onMain { seekToPrevious() } // < 3 s in → previous chapter
+        waitUntil(message = "previous chapter") { onMain { currentMediaItemIndex == 0 } }
+    }
+
+    @Test
+    fun startsAtARequestedPositionInsteadOfTheSavedOne() = runBlocking {
+        val c = connect()
+        withContext(Dispatchers.Main) {
+            val extras = android.os.Bundle().apply { putLong(com.audio.nplayer.core.media.MediaExtras.START_GLOBAL_MS, 25_000) }
+            c.setMediaItem(
+                MediaItem.Builder().setMediaId(MediaIds.book(bookId))
+                    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setExtras(extras).build()).build(),
+            )
+            c.prepare()
+        }
+        waitUntil(message = "loaded") { onMain { playbackState == Player.STATE_READY } }
+        assertEquals(1, onMain { currentMediaItemIndex })
+        assertTrue(abs(onMain { currentPosition } - 5_000) < 1_000)
+    }
+
+    @Test
+    fun reachingTheEndMarksTheBookFinishedAndStops() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { seekTo(1, 17_000) } // last 3 s of the last file
+        waitUntil(timeoutMs = 20_000, message = "finished") { db.bookDao().getById(bookId)?.status == "FINISHED" }
+        waitUntil(timeoutMs = 20_000, message = "ended") { onMain { playbackState == Player.STATE_ENDED } }
+        assertEquals(2, onMain { mediaItemCount }) // still the same book: nothing else was auto-played
+    }
+
+    @Test
+    fun speedIsAppliedWithNaturalPitch() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { setPlaybackSpeed(1.5f) }
+        waitUntil(message = "speed") { onMain { playbackParameters.speed == 1.5f } }
+        assertEquals(1.0f, onMain { playbackParameters.pitch })
     }
 
     @Test

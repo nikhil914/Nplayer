@@ -10,6 +10,7 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(projects.core.database)
+    implementation(projects.core.datastore)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)

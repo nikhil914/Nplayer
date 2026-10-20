@@ -1,6 +1,7 @@
 package com.audio.nplayer.core.datastore
 
 import com.audio.nplayer.core.model.DisplaySettings
+import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
@@ -8,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
     val displaySettings: Flow<DisplaySettings>
     val onboardingCompleted: Flow<Boolean>
+    val playbackSettings: Flow<PlaybackSettings>
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTrueBlack(enabled: Boolean)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
+    suspend fun setDefaultSpeed(speed: Float)
 }

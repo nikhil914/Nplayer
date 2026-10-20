@@ -6,6 +6,8 @@ import com.audio.nplayer.core.database.ChapterDatabase
 import com.audio.nplayer.core.database.DatabaseConstants
 import com.audio.nplayer.core.database.Migrations
 import com.audio.nplayer.core.database.dao.BookDao
+import com.audio.nplayer.core.database.dao.BookmarkDao
+import com.audio.nplayer.core.database.dao.SeekHistoryDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
@@ -35,6 +37,8 @@ object DatabaseModule {
     @Provides fun bookFileDao(db: ChapterDatabase): BookFileDao = db.bookFileDao()
     @Provides fun chapterDao(db: ChapterDatabase): ChapterDao = db.chapterDao()
     @Provides fun playbackPositionDao(db: ChapterDatabase): PlaybackPositionDao = db.playbackPositionDao()
+    @Provides fun bookmarkDao(db: ChapterDatabase): BookmarkDao = db.bookmarkDao()
+    @Provides fun seekHistoryDao(db: ChapterDatabase): SeekHistoryDao = db.seekHistoryDao()
 }
 
 @Module

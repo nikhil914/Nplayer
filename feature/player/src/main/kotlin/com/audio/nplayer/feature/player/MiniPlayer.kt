@@ -36,6 +36,7 @@ import com.audio.nplayer.core.model.NowPlaying
 @Composable
 internal fun MiniPlayer(
     state: NowPlaying,
+    chapterTitle: String?,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     onForward: () -> Unit,
@@ -65,7 +66,7 @@ internal fun MiniPlayer(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(state.bookTitle, style = ChapterTheme.typography.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    state.chapterTitle?.let {
+                    (chapterTitle ?: state.chapterTitle)?.let {
                         Text(it, style = ChapterTheme.typography.listSubtitle, color = colors.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -108,5 +109,5 @@ internal val PreviewNowPlaying = NowPlaying(
 @PreviewLightDark
 @Composable
 private fun MiniPlayerPreview() {
-    ChapterTheme { MiniPlayer(PreviewNowPlaying, {}, {}, {}) }
+    ChapterTheme { MiniPlayer(PreviewNowPlaying, "Chapter 4 — Harbour Lights", {}, {}, {}) }
 }
