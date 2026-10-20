@@ -21,7 +21,8 @@ class AppLaunchTest {
 
     @Test
     fun shellRenders() {
-        compose.waitUntil(5_000) {
+        // Cold start on the CI emulator can take several seconds (Hilt graph, fonts, first frame).
+        compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Chapter", substring = true).fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty()
         }
