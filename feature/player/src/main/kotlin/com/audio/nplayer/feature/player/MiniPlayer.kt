@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
@@ -60,12 +61,7 @@ internal fun MiniPlayer(
                     .height(ChapterTheme.spacing.miniPlayerHeight)
                     .padding(start = 10.dp, end = 4.dp),
             ) {
-                Box(
-                    Modifier.size(44.dp).clip(ChapterTheme.shapes.artworkSmall).background(colors.accentContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ChapterIconImage(ChapterIcons.AutoStories, contentDescription = null, tint = colors.onAccentContainer)
-                }
+                BookCover(state.coverUri, state.bookTitle, Modifier.size(44.dp), shape = ChapterTheme.shapes.artworkSmall)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(state.bookTitle, style = ChapterTheme.typography.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)

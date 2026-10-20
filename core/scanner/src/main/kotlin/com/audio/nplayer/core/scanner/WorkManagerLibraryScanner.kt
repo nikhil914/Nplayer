@@ -21,10 +21,12 @@ internal class WorkManagerLibraryScanner @Inject constructor(
 
     private val workManager get() = WorkManager.getInstance(context)
 
-    override val state: Flow<ScanState> =
+    // Lazy: WorkManager is initialised on first use (Configuration.Provider), not at injection time.
+    override val state: Flow<ScanState> by lazy {
         workManager.getWorkInfosForUniqueWorkFlow(LibraryScanWorker.UNIQUE_NAME)
             .map { infos -> infos.lastOrNull()?.toScanState() ?: ScanState.Idle }
             .distinctUntilChanged()
+    }
 
     override fun requestScan(full: Boolean) {
         val request = OneTimeWorkRequestBuilder<LibraryScanWorker>()

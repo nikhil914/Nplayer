@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.icon.ChapterIcon
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
@@ -58,11 +59,15 @@ internal fun NowPlayingScreen(
                 Spacer(Modifier.size(48.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Box(
-                Modifier.fillMaxWidth(0.86f).aspectRatio(1f).clip(ChapterTheme.shapes.artwork).background(colors.accentContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                ChapterIconImage(ChapterIcons.AutoStories, contentDescription = null, tint = colors.onAccentContainer, modifier = Modifier.size(72.dp))
+            if (state != null) {
+                BookCover(state.coverUri, state.bookTitle, Modifier.fillMaxWidth(0.86f).aspectRatio(1f))
+            } else {
+                Box(
+                    Modifier.fillMaxWidth(0.86f).aspectRatio(1f).clip(ChapterTheme.shapes.artwork).background(colors.accentContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChapterIconImage(ChapterIcons.AutoStories, contentDescription = null, tint = colors.onAccentContainer, modifier = Modifier.size(72.dp))
+                }
             }
             Spacer(Modifier.height(28.dp))
             Text(

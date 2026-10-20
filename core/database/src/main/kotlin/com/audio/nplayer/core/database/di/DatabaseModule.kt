@@ -9,6 +9,7 @@ import com.audio.nplayer.core.database.dao.BookDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
+import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.repository.LibraryRepository
 import com.audio.nplayer.core.database.repository.RoomLibraryRepository
 import dagger.Binds
@@ -33,6 +34,7 @@ object DatabaseModule {
     @Provides fun bookDao(db: ChapterDatabase): BookDao = db.bookDao()
     @Provides fun bookFileDao(db: ChapterDatabase): BookFileDao = db.bookFileDao()
     @Provides fun chapterDao(db: ChapterDatabase): ChapterDao = db.chapterDao()
+    @Provides fun playbackPositionDao(db: ChapterDatabase): PlaybackPositionDao = db.playbackPositionDao()
 }
 
 @Module

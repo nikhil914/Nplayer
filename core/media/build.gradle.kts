@@ -9,6 +9,12 @@ android {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.core.database)
+
     implementation(libs.kotlinx.coroutines.android)
-    // Media3 (exoplayer, session, common-ktx) is wired in M3 together with PlaybackService.
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.common.ktx)
 }
