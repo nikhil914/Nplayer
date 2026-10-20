@@ -10,6 +10,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.SessionError
+import com.audio.nplayer.core.media.MediaExtras.startGlobalMs
 import com.audio.nplayer.core.media.MediaIds
 import com.audio.nplayer.core.media.queue.BookQueue
 import com.audio.nplayer.core.media.queue.BookQueueLoader
@@ -67,8 +68,10 @@ internal class LibrarySessionCallback(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
-        val bookId = mediaItems.singleOrNull()?.mediaId?.let(MediaIds::bookIdOf)
-        val queue = bookId?.let { loader.load(it) } ?: throw UnsupportedOperationException("Unknown media: ${mediaItems.map { it.mediaId }}")
+        val request = mediaItems.singleOrNull()
+        val bookId = request?.mediaId?.let(MediaIds::bookIdOf)
+        val startGlobal = request?.requestMetadata?.extras.startGlobalMs()
+        val queue = bookId?.let { loader.load(it, startGlobal) } ?: throw UnsupportedOperationException("Unknown media: ${mediaItems.map { it.mediaId }}")
         queue.toStartPosition()
     }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_skip_back">Back 30 seconds</string>
+    <string name="media_skip_forward">Forward 30 seconds</string>
+</resources>

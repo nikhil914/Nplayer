@@ -57,4 +57,6 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setTrueBlack(enabled: Boolean) = display.update { it.copy(trueBlack = enabled) }
     override suspend fun setDynamicColor(enabled: Boolean) = display.update { it.copy(dynamicColor = enabled) }
     override suspend fun setOnboardingCompleted(completed: Boolean) { onboarding.value = completed }
+    override val playbackSettings: Flow<com.audio.nplayer.core.model.PlaybackSettings> = MutableStateFlow(com.audio.nplayer.core.model.PlaybackSettings())
+    override suspend fun setDefaultSpeed(speed: Float) = Unit
 }

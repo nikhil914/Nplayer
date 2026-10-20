@@ -2,17 +2,31 @@ package com.audio.nplayer.core.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.audio.nplayer.core.database.dao.BookDao
+import com.audio.nplayer.core.database.dao.BookmarkDao
+import com.audio.nplayer.core.database.dao.PlaybackPositionDao
+import com.audio.nplayer.core.database.dao.SeekHistoryDao
+import com.audio.nplayer.core.database.entity.BookmarkEntity
+import com.audio.nplayer.core.database.entity.SeekHistoryEntity
+import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.MediaExtras.bookDurationMs
 import com.audio.nplayer.core.media.MediaExtras.bookId
+import com.audio.nplayer.core.media.MediaExtras.fileId
 import com.audio.nplayer.core.media.MediaExtras.fileStartMs
 import com.audio.nplayer.core.media.di.ApplicationScope
+import com.audio.nplayer.core.media.logic.SeekJumpPolicy
+import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.media.service.PlaybackService
 import com.audio.nplayer.core.media.service.await
+import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.NowPlaying
+import com.audio.nplayer.core.model.SeekJump
+import com.audio.nplayer.core.model.SpeedScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +34,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -37,9 +54,16 @@ import javax.inject.Singleton
 internal class MediaControllerPlayerConnection @Inject constructor(
     @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope,
+    private val bookDao: BookDao,
+    private val bookmarkDao: BookmarkDao,
+    private val positionDao: PlaybackPositionDao,
+    private val seekHistoryDao: SeekHistoryDao,
+    private val settings: SettingsRepository,
 ) : PlayerConnection {
 
     private val controller = MutableStateFlow<MediaController?>(null)
+    private val _seekJumps = MutableSharedFlow<SeekJump>(extraBufferCapacity = 4)
+    override val seekJumps: SharedFlow<SeekJump> = _seekJumps.asSharedFlow()
 
     init {
         scope.launch(Dispatchers.Main) {
@@ -56,9 +80,17 @@ internal class MediaControllerPlayerConnection @Inject constructor(
         // Ticker stops 5 s after the last UI subscriber leaves: no wake-ups in the background.
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
-    override fun playBook(bookId: Long) = withController { c ->
-        if (c.currentBookId() != bookId) {
-            c.setMediaItem(MediaItem.Builder().setMediaId(MediaIds.book(bookId)).build())
+    override fun playBook(bookId: Long, startGlobalMs: Long?) = withController { c ->
+        if (c.currentBookId() == bookId) {
+            if (startGlobalMs != null) seekGlobal(c, startGlobalMs, record = true)
+        } else {
+            val extras = Bundle().apply { startGlobalMs?.let { putLong(MediaExtras.START_GLOBAL_MS, it) } }
+            c.setMediaItem(
+                MediaItem.Builder()
+                    .setMediaId(MediaIds.book(bookId))
+                    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setExtras(extras).build())
+                    .build(),
+            )
         }
         c.prepareIfIdle()
         c.play()
@@ -73,28 +105,87 @@ internal class MediaControllerPlayerConnection @Inject constructor(
         }
     }
 
-    override fun seekBy(deltaMs: Long) = withController { c -> seekGlobal(c, c.globalPosition() + deltaMs) }
-
-    override fun seekToGlobal(globalMs: Long) = withController { c -> seekGlobal(c, globalMs) }
-
-    override fun skipToNextChapter() = withController { it.seekToNextMediaItem() }
-
-    // PlayerFactory sets maxSeekToPreviousPosition = 3 s, which gives the restart-or-previous rule.
+    // The session's ChapterAwarePlayer maps these onto the global timeline / chapters.
+    override fun skipBack() = withController { it.seekBack() }
+    override fun skipForward() = withController { it.seekForward() }
+    override fun skipToNextChapter() = withController { it.seekToNext() }
     override fun skipToPreviousChapter() = withController { it.seekToPrevious() }
+
+    override fun seekToGlobal(globalMs: Long, recordJump: Boolean) = withController { c -> seekGlobal(c, globalMs, recordJump) }
+
+    override fun undoJump(jump: SeekJump) = withController { c ->
+        if (c.currentBookId() == jump.bookId) seekGlobal(c, jump.fromGlobalMs, record = false)
+    }
+
+    override fun setSpeed(speed: Float, scope: SpeedScope) = withController { c ->
+        val normalized = Speed.normalize(speed)
+        c.setPlaybackSpeed(normalized)
+        val bookId = c.currentBookId() ?: return@withController
+        this.scope.launch {
+            when (scope) {
+                SpeedScope.THIS_BOOK -> bookDao.setSpeed(bookId, normalized)
+                SpeedScope.DEFAULT -> {
+                    bookDao.setSpeed(bookId, null)
+                    settings.setDefaultSpeed(normalized)
+                }
+            }
+        }
+    }
+
+    override fun restartBook(bookId: Long) = withController { c ->
+        scope.launch {
+            positionDao.delete(bookId)
+            bookDao.setStatus(bookId, BookStatus.IN_PROGRESS.name)
+        }
+        if (c.currentBookId() == bookId) {
+            c.seekTo(0, 0)
+            c.prepareIfIdle()
+            c.play()
+        } else {
+            playBook(bookId, startGlobalMs = 0)
+        }
+    }
+
+    override fun addBookmark(note: String?) = withController { c ->
+        val extras = c.currentMediaItem?.mediaMetadata?.extras
+        val bookId = extras.bookId() ?: return@withController
+        val fileId = extras.fileId() ?: return@withController
+        val position = c.currentPosition.coerceAtLeast(0)
+        val title = c.mediaMetadata.title?.toString()
+        scope.launch {
+            bookmarkDao.insert(
+                BookmarkEntity(
+                    bookId = bookId, fileId = fileId, positionMs = position, globalPositionMs = extras.fileStartMs() + position,
+                    title = title, note = note?.takeIf { it.isNotBlank() }, createdAt = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }
 
     private fun withController(block: (MediaController) -> Unit) {
         scope.launch(Dispatchers.Main) { controller.value?.let(block) }
     }
 
-    private fun seekGlobal(c: MediaController, target: Long) {
+    private fun seekGlobal(c: MediaController, target: Long, record: Boolean) {
+        val bookId = c.currentBookId()
+        val from = c.globalPosition()
         val total = c.currentMediaItem?.mediaMetadata?.extras.bookDurationMs()
         val clamped = if (total > 0) target.coerceIn(0, total) else target.coerceAtLeast(0)
         var index = 0
         for (i in 0 until c.mediaItemCount) {
             if (c.getMediaItemAt(i).mediaMetadata.extras.fileStartMs() <= clamped) index = i else break
         }
-        val offset = clamped - c.getMediaItemAt(index).mediaMetadata.extras.fileStartMs()
-        c.seekTo(index, offset)
+        c.seekTo(index, clamped - c.getMediaItemAt(index).mediaMetadata.extras.fileStartMs())
+        if (record && bookId != null && SeekJumpPolicy.isLargeJump(from, clamped)) {
+            val jump = SeekJump(bookId, from, clamped)
+            _seekJumps.tryEmit(jump)
+            scope.launch {
+                seekHistoryDao.record(
+                    SeekHistoryEntity(bookId = bookId, fromGlobalMs = from, toGlobalMs = clamped, createdAt = System.currentTimeMillis()),
+                    keep = SeekJumpPolicy.HISTORY_PER_BOOK,
+                )
+            }
+        }
     }
 
     private fun MediaController.nowPlayingFlow(): Flow<NowPlaying?> = callbackFlow {
@@ -119,21 +210,23 @@ internal class MediaControllerPlayerConnection @Inject constructor(
 
     private fun MediaController.snapshot(): NowPlaying? {
         val item = currentMediaItem ?: return null
-        val meta = item.mediaMetadata
-        val extras = meta.extras
+        val extras = item.mediaMetadata.extras
         val bookId = extras.bookId() ?: return null
+        // Session-side metadata (ChapterAwarePlayer) carries the current chapter as title/track.
+        val meta = mediaMetadata
         return NowPlaying(
             bookId = bookId,
-            bookTitle = meta.albumTitle?.toString() ?: meta.title?.toString().orEmpty(),
+            bookTitle = meta.albumTitle?.toString() ?: item.mediaMetadata.albumTitle?.toString().orEmpty(),
             author = meta.artist?.toString(),
             chapterTitle = meta.title?.toString(),
-            chapterIndex = currentMediaItemIndex,
-            chapterCount = mediaItemCount,
-            coverUri = meta.artworkUri?.toString(),
+            chapterIndex = (meta.trackNumber ?: (currentMediaItemIndex + 1)) - 1,
+            chapterCount = meta.totalTrackCount ?: mediaItemCount,
+            coverUri = (meta.artworkUri ?: item.mediaMetadata.artworkUri)?.toString(),
             isPlaying = isPlaying,
             globalPositionMs = globalPosition(),
             totalDurationMs = extras.bookDurationMs(),
             speed = playbackParameters.speed,
+            isEnded = playbackState == Player.STATE_ENDED,
         )
     }
 
@@ -144,7 +237,6 @@ internal class MediaControllerPlayerConnection @Inject constructor(
 
     private fun MediaController.prepareIfIdle() {
         if (playbackState == Player.STATE_IDLE) prepare()
-        if (playbackState == Player.STATE_ENDED) seekToDefaultPosition(0)
     }
 
     private companion object {

@@ -12,4 +12,5 @@
     <string name="duration_minutes">%1$dm</string>
     <string name="duration_less_than_minute">&lt;1m</string>
     <string name="duration_left">%1$s left</string>
+    <string name="cd_chapter_row">Chapter %1$d of %2$d, %3$s, %4$s</string>
 </resources>
