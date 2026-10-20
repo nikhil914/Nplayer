@@ -24,11 +24,24 @@ internal object DataStoreModule {
     @Provides
     @Singleton
     fun providePreferencesDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create(
+        ProcessDataStore.get(context)
+}
+
+/**
+ * DataStore allows only one instance per file per process. Hilt makes one per component, and
+ * instrumented tests create a component per test while PlaybackService keeps the first one —
+ * so the instance is held process-wide here, not per component.
+ */
+private object ProcessDataStore {
+    @Volatile private var instance: DataStore<Preferences>? = null
+
+    fun get(context: Context): DataStore<Preferences> = instance ?: synchronized(this) {
+        instance ?: PreferenceDataStoreFactory.create(
             // DataStore does its own IO on this scope — never on the main thread.
             scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-            produceFile = { context.preferencesDataStoreFile("chapter_settings") },
-        )
+            produceFile = { context.applicationContext.preferencesDataStoreFile("chapter_settings") },
+        ).also { instance = it }
+    }
 }
 
 @Module

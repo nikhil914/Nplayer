@@ -39,7 +39,7 @@ class BrowseTreeTest {
     private var browser: MediaBrowser? = null
     private var bookId = 0L
 
-    @Before fun setUp() = runBlocking {
+    @Before fun setUp(): Unit = runBlocking {
         hilt.inject()
         withContext(Dispatchers.IO) { TestDatabaseModule.reset(db) }
         bookId = insertTwoFileBook(context, db)
@@ -50,7 +50,7 @@ class BrowseTreeTest {
         withContext(Dispatchers.Main) { browser!!.stop(); browser!!.clearMediaItems() }
     }
 
-    @After fun tearDown() = runBlocking { withContext(Dispatchers.Main) { browser?.release() } }
+    @After fun tearDown(): Unit = runBlocking { withContext(Dispatchers.Main) { browser?.release() } }
 
     private suspend fun <T> onMain(block: suspend MediaBrowser.() -> T): T = withContext(Dispatchers.Main) { browser!!.block() }
 
