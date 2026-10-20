@@ -29,6 +29,18 @@ internal class LibrarySessionCallback(
     private val loader: BookQueueLoader,
 ) : MediaLibrarySession.Callback {
 
+    /**
+     * Media3 1.11 gives untrusted controllers read-only access by default, which silently
+     * ignores play/seek. Our own UI, the system UI, Bluetooth, Android Auto and Wear must all be
+     * able to control playback, so every controller gets the full default command set.
+     * (M8's "Allow external devices to start playback" setting narrows this.)
+     */
+    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+        MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+            .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+            .build()
+
     override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
