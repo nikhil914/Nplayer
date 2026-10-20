@@ -61,6 +61,19 @@ interface BookDao {
     @Query("DELETE FROM book WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)
 
+    @Query("SELECT * FROM book")
+    suspend fun getAll(): List<BookEntity>
+
+    /** Import: restores the user-owned state of a book. */
+    @Query(
+        """
+        UPDATE book SET status = :status, is_favorite = :favorite, is_hidden = :hidden,
+            playback_speed = :speed, last_played_at = MAX(COALESCE(last_played_at, 0), COALESCE(:lastPlayedAt, 0))
+        WHERE id = :id
+        """,
+    )
+    suspend fun restoreUserState(id: Long, status: String, favorite: Boolean, hidden: Boolean, speed: Float?, lastPlayedAt: Long?)
+
     @Query("SELECT * FROM book WHERE is_hidden = 1 ORDER BY title COLLATE NOCASE")
     fun observeHidden(): Flow<List<BookEntity>>
 

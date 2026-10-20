@@ -31,6 +31,12 @@ interface CollectionDao {
     )
     fun observeAll(): Flow<List<CollectionWithCount>>
 
+    @Query("SELECT * FROM collection ORDER BY name COLLATE NOCASE")
+    suspend fun getAll(): List<CollectionEntity>
+
+    @Query("SELECT book_id FROM collection_book WHERE collection_id = :id ORDER BY position")
+    suspend fun getBookIds(id: Long): List<Long>
+
     @Query("SELECT book_id FROM collection_book WHERE collection_id = :id ORDER BY position")
     fun observeBookIds(id: Long): Flow<List<Long>>
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -17,7 +18,10 @@ import com.audio.nplayer.core.database.dao.BookDao
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.MediaExtras.bookId
 import com.audio.nplayer.core.media.MediaExtras.savedAt
+import com.audio.nplayer.core.media.NowPlayingSink
+import com.audio.nplayer.core.media.PlaybackSnapshot
 import com.audio.nplayer.core.media.R
+import com.audio.nplayer.core.media.browse.BrowseLibrary
 import com.audio.nplayer.core.media.logic.AutoRewind
 import com.audio.nplayer.core.media.logic.FinishedRule
 import com.audio.nplayer.core.media.position.PositionStore
@@ -50,6 +54,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var positions: PositionStore
     @Inject lateinit var bookDao: BookDao
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var browseLibrary: BrowseLibrary
+    @Inject lateinit var sinks: Set<@JvmSuppressWildcards NowPlayingSink>
 
     private lateinit var exoPlayer: ExoPlayer
     private lateinit var player: ChapterAwarePlayer
@@ -71,7 +77,7 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(PlayerEvents())
         sleepTimer = SleepTimerController(this, player) { session }
 
-        session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader, sleepTimer::onCommand))
+        session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader, browseLibrary, packageName, { settings.allowExternalStart }, sleepTimer::onCommand))
             .setMediaButtonPreferences(skipButtons(settings))
             .apply { sessionActivity()?.let(::setSessionActivity) }
             .build()
@@ -109,15 +115,17 @@ class PlaybackService : MediaLibraryService() {
     private fun skipButtons(s: PlaybackSettings) = listOf(
         CommandButton.Builder(skipBackIcon(s.skipBackMs))
             .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-            .setDisplayName(getString(R.string.media_skip_back))
+            .setDisplayName(resources.getQuantityString(R.plurals.media_skip_back, seconds(s.skipBackMs), seconds(s.skipBackMs)))
             .setSlots(CommandButton.SLOT_BACK)
             .build(),
         CommandButton.Builder(skipForwardIcon(s.skipForwardMs))
             .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-            .setDisplayName(getString(R.string.media_skip_forward))
+            .setDisplayName(resources.getQuantityString(R.plurals.media_skip_forward, seconds(s.skipForwardMs), seconds(s.skipForwardMs)))
             .setSlots(CommandButton.SLOT_FORWARD)
             .build(),
     )
+
+    private fun seconds(ms: Long): Int = (ms / 1_000).toInt()
 
     private fun skipBackIcon(ms: Long): Int = when (ms) {
         5_000L -> CommandButton.ICON_SKIP_BACK_5
@@ -139,7 +147,10 @@ class PlaybackService : MediaLibraryService() {
         val defaultChanged = new.defaultSpeed != settings.defaultSpeed
         val skipChanged = new.skipBackMs != settings.skipBackMs || new.skipForwardMs != settings.skipForwardMs
         settings = new
-        if (skipChanged) session?.setMediaButtonPreferences(skipButtons(new))
+        if (skipChanged) {
+            session?.setMediaButtonPreferences(skipButtons(new))
+            publishSnapshot()
+        }
         player.skipBackMs = new.skipBackMs
         player.skipForwardMs = new.skipForwardMs
         if (defaultChanged) loadedBookId?.let(::applyBookSpeed)
@@ -168,9 +179,35 @@ class PlaybackService : MediaLibraryService() {
                 if (++ticks % TICKS_PER_SECOND != 0) continue
                 player.notifyChapterChange()
                 checkFinished()
-                if ((ticks / TICKS_PER_SECOND) % SAVE_EVERY_S == 0) positions.save(player)
+                val seconds = ticks / TICKS_PER_SECOND
+                if (seconds % SAVE_EVERY_S == 0) positions.save(player)
+                if (seconds % SINK_EVERY_S == 0) publishSnapshot()
             }
         }
+    }
+
+    /** Pushes the current state to the widget (and any other [NowPlayingSink]). */
+    private fun publishSnapshot() {
+        if (sinks.isEmpty()) return
+        val snapshot = snapshot()
+        lifecycleScope.launch { sinks.forEach { runCatching { it.onPlayback(snapshot) } } }
+    }
+
+    private fun snapshot(): PlaybackSnapshot? {
+        val bookId = player.currentBookId() ?: return null
+        val meta = player.mediaMetadata
+        val total = player.bookDuration()
+        return PlaybackSnapshot(
+            bookId = bookId,
+            bookTitle = meta.albumTitle?.toString().orEmpty(),
+            author = meta.artist?.toString(),
+            chapterTitle = meta.title?.toString(),
+            coverUri = meta.artworkUri?.toString(),
+            isPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+            progress = if (total > 0) (player.globalPosition().toFloat() / total).coerceIn(0f, 1f) else 0f,
+            skipBackSeconds = (settings.skipBackMs / 1_000).toInt(),
+            skipForwardSeconds = (settings.skipForwardMs / 1_000).toInt(),
+        )
     }
 
     private fun onBookLoaded(bookId: Long, item: MediaItem?) {
@@ -214,6 +251,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class PlayerEvents : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = publishSnapshot()
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = publishSnapshot()
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             positions.save(player)
             sleepTimer.onIsPlayingChanged(isPlaying)
@@ -251,6 +292,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val SAVE_EVERY_S = 5
+        const val SINK_EVERY_S = 15
         const val TICK_MS = 200L
         const val TICKS_PER_SECOND = 5
     }

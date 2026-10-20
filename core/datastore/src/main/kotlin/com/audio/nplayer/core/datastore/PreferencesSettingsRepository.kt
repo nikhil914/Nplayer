@@ -51,6 +51,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
                 fixedRewindMs = prefs[Keys.FIXED_REWIND_MS] ?: PlaybackSettings().fixedRewindMs,
                 skipBackMs = prefs[Keys.SKIP_BACK_MS] ?: PlaybackSettings().skipBackMs,
                 skipForwardMs = prefs[Keys.SKIP_FORWARD_MS] ?: PlaybackSettings().skipForwardMs,
+                allowExternalStart = prefs[Keys.ALLOW_EXTERNAL_START] ?: PlaybackSettings().allowExternalStart,
             )
         }
         .distinctUntilChanged()
@@ -66,6 +67,8 @@ internal class PreferencesSettingsRepository @Inject constructor(
         it[Keys.AUTO_REWIND] = mode.name
         it[Keys.FIXED_REWIND_MS] = fixedMs
     }
+
+    override suspend fun setAllowExternalStart(allowed: Boolean) = edit { it[Keys.ALLOW_EXTERNAL_START] = allowed }
 
     override val sleepSettings: Flow<SleepSettings> = dataStore.data
         .map { prefs ->
@@ -161,5 +164,6 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val SLEEP_FADE = booleanPreferencesKey("sleep_fade_out")
         val SLEEP_SHAKE = booleanPreferencesKey("sleep_shake_to_extend")
         val LIBRARY_TABS = stringPreferencesKey("library_tabs")
+        val ALLOW_EXTERNAL_START = booleanPreferencesKey("playback_allow_external_start")
     }
 }

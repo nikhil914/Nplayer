@@ -47,8 +47,8 @@
     <string name="settings_dynamic_color">Dynamic colour</string>
     <string name="settings_dynamic_color_summary">Use colours from your wallpaper</string>
 
-    <string name="settings_export">Export / import</string>
-    <string name="settings_export_summary">Progress, bookmarks and settings as JSON</string>
+    <string name="settings_export">Export backup</string>
+    <string name="settings_export_summary">Progress, bookmarks, collections and settings as a JSON file</string>
     <string name="settings_stats">Listening stats</string>
 
     <string name="settings_version">Version</string>
@@ -94,4 +94,19 @@
     <string name="tabs_folders">Folders</string>
     <string name="tabs_collections">Collections</string>
     <string name="tabs_files">Files</string>
+    <string name="settings_external_start">Allow external devices to start playback</string>
+    <string name="settings_external_start_summary">When off, Bluetooth devices and other apps can still pause and skip, but can\'t start playback, for example a car stereo when it connects</string>
+    <string name="settings_import">Import backup</string>
+    <string name="settings_import_summary">Restore from a file exported by this app</string>
+    <string name="settings_import_title">Import backup?</string>
+    <string name="settings_import_body">Progress, bookmarks, collections and settings are restored for books already in your library. Progress of matching books is replaced; existing bookmarks and collections are kept.</string>
+    <string name="settings_import_choose">Choose file</string>
+    <string name="settings_export_done">Backup saved</string>
+    <plurals name="settings_import_done">
+        <item quantity="one">Restored %1$d book</item>
+        <item quantity="other">Restored %1$d books</item>
+    </plurals>
+    <string name="settings_import_done_partial">Restored %1$d books · %2$d not in your library</string>
+    <string name="settings_import_not_backup">That file isn\'t a backup from this app</string>
+    <string name="settings_backup_failed">Couldn\'t read or write the file</string>
 </resources>

@@ -29,6 +29,7 @@ interface SettingsRepository {
     suspend fun setSkipIntervals(backMs: Long, forwardMs: Long)
     suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long)
     suspend fun setSleepSettings(settings: SleepSettings)
+    suspend fun setAllowExternalStart(allowed: Boolean)
     suspend fun setLibraryTabs(tabs: List<LibraryTab>)
     suspend fun setLibraryPrefs(prefs: LibraryPrefs)
     suspend fun addRecentSearch(query: String)

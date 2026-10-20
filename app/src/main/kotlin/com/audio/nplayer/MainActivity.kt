@@ -1,6 +1,14 @@
 package com.audio.nplayer
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -25,6 +33,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) LaunchIntents.parse(intent)?.let(viewModel::handle)
+        keepResumeShortcutCurrent()
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val ready = state as? MainUiState.Ready ?: return@setContent
@@ -36,6 +46,22 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = ready.display.dynamicColor,
             ) {
                 ChapterApp(onboardingCompleted = ready.onboardingCompleted)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        LaunchIntents.parse(intent)?.let(viewModel::handle)
+    }
+
+    /** The launcher shortcut names the book that would resume. */
+    private fun keepResumeShortcutCurrent() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.nowPlayingTitle.map { it?.bookTitle }.filterNotNull().distinctUntilChanged().collect {
+                    LaunchIntents.updateResumeShortcut(this@MainActivity, it)
+                }
             }
         }
     }

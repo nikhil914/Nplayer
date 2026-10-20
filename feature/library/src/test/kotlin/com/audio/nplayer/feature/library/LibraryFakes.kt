@@ -94,6 +94,7 @@ internal class FakeSettings : SettingsRepository {
     override val sleepSettings = MutableStateFlow(com.audio.nplayer.core.model.SleepSettings())
     override val libraryTabs = MutableStateFlow(com.audio.nplayer.core.model.LibraryTab.Default)
     override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = Unit
+    override suspend fun setAllowExternalStart(allowed: Boolean) = Unit
     override suspend fun setAutoRewind(mode: com.audio.nplayer.core.model.AutoRewindMode, fixedMs: Long) = Unit
     override suspend fun setSleepSettings(settings: com.audio.nplayer.core.model.SleepSettings) { sleepSettings.value = settings }
     override suspend fun setLibraryTabs(tabs: List<com.audio.nplayer.core.model.LibraryTab>) { libraryTabs.value = tabs }
@@ -113,6 +114,8 @@ internal class FakePlayer : PlayerConnection {
     override val seekJumps: SharedFlow<SeekJump> = MutableSharedFlow()
     override fun playBook(bookId: Long, startGlobalMs: Long?) { played += bookId to startGlobalMs }
     override fun playPause() = Unit
+    override fun playFromSearch(query: String) { played += -1L to null }
+    override fun resume() = Unit
     override fun skipBack() = Unit
     override fun skipForward() = Unit
     override fun seekToGlobal(globalMs: Long, recordJump: Boolean) = Unit
