@@ -1,0 +1,11 @@
+plugins {
+    alias(libs.plugins.chapter.android.feature)
+}
+
+android {
+    namespace = "com.audio.nplayer.feature.player"
+}
+
+dependencies {
+    implementation(projects.core.media)
+}

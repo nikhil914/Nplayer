@@ -1,42 +1,63 @@
 plugins {
-    alias(libs.plugins.android.application)
+    alias(libs.plugins.chapter.android.application.compose)
+    alias(libs.plugins.chapter.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.audio.nplayer"
-    compileSdk {
-        version = release(37)
-    }
 
     defaultConfig {
         applicationId = "com.audio.nplayer"
-        minSdk = 32
-        targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.1.0-m1"
+        testInstrumentationRunner = "com.audio.nplayer.HiltTestRunner"
+    }
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            // Debug-signed so CI can produce an installable release APK; replace before publishing.
+            signingConfig = signingConfigs.getByName("debug")
         }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }
 
 dependencies {
-    implementation(libs.androidx.appcompat)
+    implementation(projects.core.designsystem)
+    implementation(projects.core.model)
+    implementation(projects.core.datastore)
+    implementation(projects.core.database)
+    implementation(projects.core.media)
+    implementation(projects.core.scanner)
+
+    implementation(projects.feature.library)
+    implementation(projects.feature.book)
+    implementation(projects.feature.player)
+    implementation(projects.feature.settings)
+    implementation(projects.widget)
+
     implementation(libs.androidx.core.ktx)
-    implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
 }

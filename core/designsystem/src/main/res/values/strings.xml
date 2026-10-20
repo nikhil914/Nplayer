@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product name lives ONLY here. Every module references @string/app_name. -->
+    <string name="app_name" translatable="false">Chapter</string>
+
+    <string name="cd_more_options">More options</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_back">Navigate up</string>
+</resources>
