@@ -79,11 +79,11 @@ class BrowseTreeTest {
 
     @Test
     fun searchFindsTheBookAndVoiceQueryPlaysIt() = runBlocking {
-        val results = onMain {
-            withContext(Dispatchers.IO) { search("fixture", null).get(10, TimeUnit.SECONDS) }
-            val f = getSearchResult("fixture", 0, 10, null)
-            withContext(Dispatchers.IO) { f.get(10, TimeUnit.SECONDS) }.value.orEmpty()
-        }
+        // Calls on the main thread; waiting happens off it.
+        val searched = onMain { search("fixture", null) }
+        withContext(Dispatchers.IO) { searched.get(10, TimeUnit.SECONDS) }
+        val resultFuture = onMain { getSearchResult("fixture", 0, 10, null) }
+        val results = withContext(Dispatchers.IO) { resultFuture.get(10, TimeUnit.SECONDS) }.value.orEmpty()
         assertEquals(listOf("book:$bookId"), results.map { it.mediaId })
 
         // What Google Assistant sends for "play fixture book on Chapter".
