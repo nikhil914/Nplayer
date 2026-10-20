@@ -4,7 +4,9 @@ import android.app.Application
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.scanner.LibraryScanner
+import kotlinx.coroutines.flow.first
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,7 @@ class ChapterApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var libraryScanner: LibraryScanner
+    @Inject lateinit var settings: SettingsRepository
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -26,9 +29,9 @@ class ChapterApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         if (BuildConfig.DEBUG) enableStrictMode()
         super.onCreate()
-        // "Rescan automatically on app start" (default on; becomes a setting in M7).
-        // Incremental and off the main thread; with no roots it finishes immediately.
-        appScope.launch { libraryScanner.requestScan(full = false) }
+        // Settings → "Rescan when the app opens" (default on). Incremental and off the main
+        // thread; with no roots it finishes immediately.
+        appScope.launch { if (settings.rescanOnStart.first()) libraryScanner.requestScan(full = false) }
     }
 
     /** Debug builds must stay StrictMode-clean: no disk or network IO on the main thread. */

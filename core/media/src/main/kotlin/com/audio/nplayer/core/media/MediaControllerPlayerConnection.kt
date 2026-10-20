@@ -20,6 +20,7 @@ import com.audio.nplayer.core.media.MediaExtras.bookId
 import com.audio.nplayer.core.media.MediaExtras.fileId
 import com.audio.nplayer.core.media.MediaExtras.fileStartMs
 import com.audio.nplayer.core.media.di.ApplicationScope
+import com.audio.nplayer.core.media.logic.PlaybackErrors
 import com.audio.nplayer.core.media.logic.SeekJumpPolicy
 import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.media.service.PlaybackService
@@ -275,6 +276,7 @@ internal class MediaControllerPlayerConnection @Inject constructor(
             speed = playbackParameters.speed,
             isEnded = playbackState == Player.STATE_ENDED,
             repeatChapter = repeatMode == Player.REPEAT_MODE_ONE,
+            problem = playerError?.let { PlaybackErrors.classify(it.errorCode) },
         )
     }
 

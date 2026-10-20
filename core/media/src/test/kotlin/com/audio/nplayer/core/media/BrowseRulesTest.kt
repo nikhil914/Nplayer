@@ -87,3 +87,16 @@ class ExternalStartPolicyTest {
         }
     }
 }
+
+class PlaybackErrorsTest {
+    @Test
+    fun `errors map to problems the user can act on`() {
+        val e = com.audio.nplayer.core.media.logic.PlaybackErrors
+        assertEquals(com.audio.nplayer.core.model.PlaybackProblem.FILE_MISSING, e.classify(androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))
+        assertEquals(com.audio.nplayer.core.model.PlaybackProblem.NO_ACCESS, e.classify(androidx.media3.common.PlaybackException.ERROR_CODE_IO_NO_PERMISSION))
+        assertEquals(com.audio.nplayer.core.model.PlaybackProblem.UNSUPPORTED, e.classify(androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED))
+        assertEquals(com.audio.nplayer.core.model.PlaybackProblem.OTHER, e.classify(androidx.media3.common.PlaybackException.ERROR_CODE_UNSPECIFIED))
+        org.junit.Assert.assertTrue(e.marksBookMissing(com.audio.nplayer.core.model.PlaybackProblem.FILE_MISSING))
+        org.junit.Assert.assertFalse(e.marksBookMissing(com.audio.nplayer.core.model.PlaybackProblem.UNSUPPORTED))
+    }
+}

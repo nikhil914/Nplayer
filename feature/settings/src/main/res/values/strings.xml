@@ -109,4 +109,7 @@
     <string name="settings_import_done_partial">Restored %1$d books · %2$d not in your library</string>
     <string name="settings_import_not_backup">That file isn\'t a backup from this app</string>
     <string name="settings_backup_failed">Couldn\'t read or write the file</string>
+    <string name="settings_rescan_on_start">Rescan when the app opens</string>
+    <string name="settings_rescan_on_start_summary">Picks up new and changed books automatically; only changed files are read</string>
+    <string name="licences_footer">Full licence texts: apache.org/licenses/LICENSE-2.0 and openfontlicense.org. Chapter has no ads, analytics or network access.</string>
 </resources>

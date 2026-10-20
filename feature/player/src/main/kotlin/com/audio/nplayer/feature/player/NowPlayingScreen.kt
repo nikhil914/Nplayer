@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.component.CoverBackdrop
 import com.audio.nplayer.core.designsystem.component.PillButton
@@ -71,6 +75,7 @@ import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
+import com.audio.nplayer.core.model.PlaybackProblem
 import com.audio.nplayer.core.model.SpeedScope
 import kotlin.math.abs
 
@@ -134,19 +139,35 @@ internal fun NowPlayingScreen(
             ) {
                 TopBar(state, stage, actions)
                 Spacer(Modifier.height(8.dp))
-                SwipeableCover(state, actions, coverModifier)
-                Spacer(Modifier.height(24.dp))
+                // The cover takes whatever height is left, so large fonts and short screens
+                // shrink it instead of pushing the controls off-screen.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight)
+                    SwipeableCover(state, actions, coverModifier.size(side))
+                }
+                Spacer(Modifier.height(16.dp))
                 Titles(state, stage)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(16.dp))
+                now?.problem?.let { problem ->
+                    Text(stringResource(problem.messageRes), style = ChapterTheme.typography.body, color = stage.content, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(stringResource(R.string.player_try_again), actions.onPlayPause)
+                    Spacer(Modifier.height(16.dp))
+                }
                 if (now?.isEnded == true) {
                     Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.body, color = stage.muted)
                     Spacer(Modifier.height(8.dp))
                     PillButton(stringResource(R.string.player_start_again), actions.onRestart)
                     Spacer(Modifier.height(16.dp))
                 }
-                ProgressSection(state, stage, actions.onSeek)
-                Spacer(Modifier.height(8.dp))
-                TransportRow(state, stage = stage, actions = actions)
+                // Media playback controls and the seek bar are never mirrored (Material bidi rules).
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ProgressSection(state, stage, actions.onSeek)
+                        Spacer(Modifier.height(8.dp))
+                        TransportRow(state, stage = stage, actions = actions)
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 SecondaryRow(
                     speed = now?.speed ?: 1f,
@@ -243,6 +264,8 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
     }
 }
 
+private const val COVER_WIDTH_FRACTION = 0.82f
+
 /** Cover: swipe left → next chapter, swipe right → previous chapter. */
 @Composable
 private fun SwipeableCover(state: PlayerUiState, actions: NowPlayingActions, modifier: Modifier = Modifier) {
@@ -255,8 +278,6 @@ private fun SwipeableCover(state: PlayerUiState, actions: NowPlayingActions, mod
         coverUri = now?.coverUri,
         title = now?.bookTitle.orEmpty(),
         modifier = modifier
-            .fillMaxWidth(0.82f)
-            .aspectRatio(1f)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragX = 0f },
@@ -394,7 +415,7 @@ private fun SecondaryRow(
             modifier = Modifier.sizeIn(minHeight = 48.dp, minWidth = 72.dp).semantics { contentDescription = speedLabel },
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time)
+                Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time.copy(textDirection = TextDirection.Ltr))
             }
         }
         SleepChip(sleepLabel, stage, onSleep)
@@ -459,3 +480,12 @@ internal fun formatSpeed(speed: Float): String =
 private fun NowPlayingPreview() {
     ChapterTheme { NowPlayingScreen(PreviewPlayerState, NowPlayingActions()) }
 }
+
+/** Plain-language explanation of a playback failure. */
+internal val PlaybackProblem.messageRes: Int
+    get() = when (this) {
+        PlaybackProblem.FILE_MISSING -> R.string.player_problem_missing
+        PlaybackProblem.NO_ACCESS -> R.string.player_problem_access
+        PlaybackProblem.UNSUPPORTED -> R.string.player_problem_unsupported
+        PlaybackProblem.OTHER -> R.string.player_problem_other
+    }

@@ -237,6 +237,23 @@ class PlaybackServiceTest {
         assertTrue(onMain { isPlaying })
     }
 
+    @Test
+    fun missingFileStopsCleanlyMarksTheBookAndRecoversWhenItReturns() = runBlocking {
+        val first = java.io.File(context.filesDir, "fixture-book/01.wav")
+        assertTrue(first.delete())
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "player error") { onMain { playerError != null } }
+        assertEquals(androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, onMain { playerError!!.errorCode })
+        waitUntil(message = "marked missing") { db.bookDao().getById(bookId)?.isMissing == true }
+
+        // The file comes back (SD card re-inserted, folder restored): Play retries and recovers.
+        writeWav(first, 20, 440.0)
+        onMain { prepare(); play() }
+        waitUntil(timeoutMs = 15_000, message = "playing again") { onMain { isPlaying } }
+        waitUntil(message = "no longer missing") { db.bookDao().getById(bookId)?.isMissing == false }
+    }
+
     private companion object {
         const val SLEEP_MINUTES = "com.audio.nplayer.sleep.SET_MINUTES"
         const val SLEEP_END_OF_CHAPTER = "com.audio.nplayer.sleep.SET_END_OF_CHAPTER"
