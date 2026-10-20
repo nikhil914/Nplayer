@@ -4,10 +4,14 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: write   # needed to update the rolling "debug-latest" release
 
 jobs:
   build:
@@ -26,11 +30,44 @@ jobs:
       - name: Install SDK platform 37
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" > /dev/null
 
-      - name: Build, unit test, lint
-        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :core:model:test lintDebug assembleDebugAndroidTest
+      # ---- Debug APK first, so it is published even if later checks fail ----
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Name APK
+        id: apk
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          OUT="Nplayer-debug-${SHORT_SHA}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
+          echo "file=$OUT" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Upload debug APK (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nplayer-debug-${{ steps.apk.outputs.sha }}
+          path: ${{ steps.apk.outputs.file }}
+          retention-days: 30
+
+      - name: Publish to rolling "debug-latest" release (phone-friendly download)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete debug-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create debug-latest "${{ steps.apk.outputs.file }}" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Latest debug build (${{ steps.apk.outputs.sha }})" \
+            --notes "Auto-built from ${{ github.sha }}: ${{ github.event.head_commit.message }}"
+
+      # ---- Full checks ----
+      - name: Release build, unit tests, lint
+        run: ./gradlew assembleRelease testDebugUnitTest :core:model:test lintDebug assembleDebugAndroidTest
 
       - name: 16 KB page-size check
-        run: scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk
+        run: bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk
 
       - name: Upload reports
         if: always()
