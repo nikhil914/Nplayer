@@ -16,6 +16,7 @@ internal fun <T> CoroutineScope.future(block: suspend CoroutineScope.() -> T): L
             result.cancel(false)
             throw e
         } catch (e: Throwable) {
+            android.util.Log.w("PlaybackSession", "Session request failed", e)
             result.setException(e)
         }
     }
