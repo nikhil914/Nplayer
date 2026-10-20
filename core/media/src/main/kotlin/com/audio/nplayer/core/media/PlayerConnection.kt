@@ -2,6 +2,7 @@ package com.audio.nplayer.core.media
 
 import com.audio.nplayer.core.model.NowPlaying
 import com.audio.nplayer.core.model.SeekJump
+import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface PlayerConnection {
     /** null when nothing is loaded (mini player hidden). Ticks while playing and subscribed. */
     val nowPlaying: StateFlow<NowPlaying?>
+
+    /** The service's sleep timer; [SleepTimerState.Countdown] is a snapshot the UI ticks down itself. */
+    val sleepTimer: StateFlow<SleepTimerState>
 
     /** Large jumps (> 1 min) made through [seekToGlobal], for the "Jumped to … — Undo" snackbar. */
     val seekJumps: SharedFlow<SeekJump>
@@ -35,6 +39,13 @@ interface PlayerConnection {
     fun skipToPreviousChapter()
 
     fun setSpeed(speed: Float, scope: SpeedScope)
+
+    /** Pause after [minutes] of listening (the countdown stops while paused). */
+    fun setSleepTimer(minutes: Int)
+    fun setSleepTimerEndOfChapter()
+    fun cancelSleepTimer()
+    /** Restart a running timer from its full duration (same as shaking the phone). */
+    fun extendSleepTimer()
 
     /** "Start again" for a finished book: position back to 0, status in progress, play. */
     fun restartBook(bookId: Long)

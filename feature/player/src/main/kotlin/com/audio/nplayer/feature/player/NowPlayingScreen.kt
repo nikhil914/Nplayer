@@ -92,6 +92,7 @@ internal class NowPlayingActions(
     val onRestart: () -> Unit = {},
     val onRepeatChapter: (Boolean) -> Unit = {},
     val onOpenBook: (Long) -> Unit = {},
+    val sleep: SleepTimerActions = SleepTimerActions(),
 )
 
 /** Light-on-tint colours used everywhere on Now Playing (independent of light/dark theme). */
@@ -122,6 +123,7 @@ internal fun NowPlayingScreen(
     var showChapters by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showBookmarkNote by rememberSaveable { mutableStateOf(false) }
+    var showSleep by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         StageBackground(now?.coverUri, cover.dominant)
@@ -144,12 +146,14 @@ internal fun NowPlayingScreen(
                 }
                 ProgressSection(state, stage, actions.onSeek)
                 Spacer(Modifier.height(8.dp))
-                TransportRow(isPlaying = now?.isPlaying == true, stage = stage, actions = actions)
+                TransportRow(state, stage = stage, actions = actions)
                 Spacer(Modifier.height(12.dp))
                 SecondaryRow(
                     speed = now?.speed ?: 1f,
+                    sleepLabel = sleepChipLabel(state.sleepTimer),
                     stage = stage,
                     onSpeed = { showSpeed = true },
+                    onSleep = { showSleep = true },
                     onBookmark = { actions.onAddBookmark(null) },
                     onBookmarkWithNote = { showBookmarkNote = true },
                     onChapters = { showChapters = true },
@@ -171,6 +175,9 @@ internal fun NowPlayingScreen(
     }
     if (showSpeed) {
         SpeedSheet(current = now?.speed ?: 1f, onDismiss = { showSpeed = false }, onApply = { speed, scope -> actions.onSpeed(speed, scope); showSpeed = false })
+    }
+    if (showSleep) {
+        SleepTimerSheet(state.sleepTimer, state.sleepDefaultMinutes, actions.sleep, onDismiss = { showSleep = false })
     }
     if (showBookmarkNote) {
         BookmarkDialog(
@@ -341,10 +348,13 @@ private fun ProgressSection(state: PlayerUiState, stage: StageColors, onSeek: (L
 }
 
 @Composable
-private fun TransportRow(isPlaying: Boolean, stage: StageColors, actions: NowPlayingActions) {
+private fun TransportRow(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
+    val isPlaying = state.nowPlaying?.isPlaying == true
+    val backSeconds = (state.skipBackMs / 1_000).toInt()
+    val forwardSeconds = (state.skipForwardMs / 1_000).toInt()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         TransportButton(ChapterIcons.SkipPrevious, stringResource(R.string.player_previous_chapter), actions.onPreviousChapter)
-        TransportButton(ChapterIcons.Replay30, stringResource(R.string.player_rewind_30), actions.onSkipBack)
+        TransportButton(skipBackIcon(backSeconds), pluralStringResource(R.plurals.player_rewind_seconds, backSeconds, backSeconds), actions.onSkipBack)
         FilledIconButton(
             onClick = actions.onPlayPause,
             modifier = Modifier.size(76.dp),
@@ -356,7 +366,7 @@ private fun TransportRow(isPlaying: Boolean, stage: StageColors, actions: NowPla
                 modifier = Modifier.size(40.dp),
             )
         }
-        TransportButton(ChapterIcons.Forward30, stringResource(R.string.player_forward_30), actions.onSkipForward)
+        TransportButton(skipForwardIcon(forwardSeconds), pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds), actions.onSkipForward)
         TransportButton(ChapterIcons.SkipNext, stringResource(R.string.player_next_chapter), actions.onNextChapter)
     }
 }
@@ -365,8 +375,10 @@ private fun TransportRow(isPlaying: Boolean, stage: StageColors, actions: NowPla
 @Composable
 private fun SecondaryRow(
     speed: Float,
+    sleepLabel: String?,
     stage: StageColors,
     onSpeed: () -> Unit,
+    onSleep: () -> Unit,
     onBookmark: () -> Unit,
     onBookmarkWithNote: () -> Unit,
     onChapters: () -> Unit,
@@ -385,6 +397,7 @@ private fun SecondaryRow(
                 Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time)
             }
         }
+        SleepChip(sleepLabel, stage, onSleep)
         val bookmarkLabel = stringResource(R.string.cd_add_bookmark)
         Box(
             Modifier
@@ -398,6 +411,36 @@ private fun SecondaryRow(
         }
         TransportButton(ChapterIcons.QueueMusic, stringResource(R.string.cd_chapters), onChapters)
     }
+}
+
+/** Timer icon when off; the remaining time (or "End of chapter") in a chip when running. */
+@Composable
+private fun SleepChip(label: String?, stage: StageColors, onClick: () -> Unit) {
+    val description = if (label == null) stringResource(R.string.cd_sleep_timer_off) else stringResource(R.string.cd_sleep_timer_on, label)
+    Surface(
+        onClick = onClick,
+        shape = ChapterTheme.shapes.pill,
+        color = if (label == null) Color.Transparent else stage.chip,
+        contentColor = stage.content,
+        modifier = Modifier.sizeIn(minHeight = 48.dp, minWidth = 48.dp).semantics { contentDescription = description },
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChapterIconImage(ChapterIcons.Bedtime, contentDescription = null, modifier = Modifier.size(22.dp))
+            if (label != null) Text(label, style = ChapterTheme.typography.time)
+        }
+    }
+}
+
+internal fun skipBackIcon(seconds: Int): ChapterIcon = when (seconds) {
+    10 -> ChapterIcons.Replay10
+    30 -> ChapterIcons.Replay30
+    else -> ChapterIcons.Replay
+}
+
+internal fun skipForwardIcon(seconds: Int): ChapterIcon = when (seconds) {
+    10 -> ChapterIcons.Forward10
+    30 -> ChapterIcons.Forward30
+    else -> ChapterIcons.Forward
 }
 
 @Composable

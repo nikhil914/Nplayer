@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import android.os.Bundle
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -201,5 +203,43 @@ class PlaybackServiceTest {
         onMain { pause() }
         waitUntil(message = "paused") { onMain { !playWhenReady } }
         assertFalse(onMain { isPlaying })
+    }
+
+    @Test
+    fun sleepTimerEndOfChapterPausesAtTheChapterBoundary() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { seekTo(0, 16_000) } // 4 s before the end of file/chapter 1
+        waitUntil(message = "seeked") { onMain { currentPosition in 16_000..18_000 } }
+        onMain { sendCustomCommand(SessionCommand(SLEEP_END_OF_CHAPTER, Bundle.EMPTY), Bundle.EMPTY) }
+        waitUntil(message = "timer published") { onMain { sessionExtras.getString("sleep_kind") == "end_of_chapter" } }
+
+        waitUntil(timeoutMs = 15_000, message = "paused by the timer") { onMain { !playWhenReady } }
+        // Parked on the boundary: resuming starts chapter 2 from its beginning.
+        assertEquals(1, onMain { currentMediaItemIndex })
+        assertTrue(onMain { currentPosition } < 1_000)
+        waitUntil(message = "timer off") { onMain { sessionExtras.getString("sleep_kind") == null } }
+    }
+
+    @Test
+    fun sleepTimerMinutesIsPublishedAndCanBeCancelled() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { sendCustomCommand(SessionCommand(SLEEP_MINUTES, Bundle.EMPTY), Bundle().apply { putInt("minutes", 10) }) }
+        waitUntil(message = "countdown") { onMain { sessionExtras.getString("sleep_kind") == "countdown" } }
+        assertEquals(600_000L, onMain { sessionExtras.getLong("sleep_total_ms") })
+        assertTrue(onMain { sessionExtras.getBoolean("sleep_running") })
+
+        onMain { sendCustomCommand(SessionCommand(SLEEP_CANCEL, Bundle.EMPTY), Bundle.EMPTY) }
+        waitUntil(message = "cancelled") { onMain { sessionExtras.getString("sleep_kind") == null } }
+        assertTrue(onMain { isPlaying })
+    }
+
+    private companion object {
+        const val SLEEP_MINUTES = "com.audio.nplayer.sleep.SET_MINUTES"
+        const val SLEEP_END_OF_CHAPTER = "com.audio.nplayer.sleep.SET_END_OF_CHAPTER"
+        const val SLEEP_CANCEL = "com.audio.nplayer.sleep.CANCEL"
     }
 }

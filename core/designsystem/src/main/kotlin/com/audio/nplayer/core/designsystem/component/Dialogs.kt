@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -67,6 +68,7 @@ fun TextInputDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
     confirmText: String = stringResource(R.string.dialog_save),
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     var value by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
@@ -79,6 +81,7 @@ fun TextInputDialog(
                 value = value,
                 onValueChange = { value = it },
                 singleLine = true,
+                keyboardOptions = keyboardOptions,
                 label = { Text(label) },
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accent, cursorColor = ChapterTheme.colors.accent),
             )

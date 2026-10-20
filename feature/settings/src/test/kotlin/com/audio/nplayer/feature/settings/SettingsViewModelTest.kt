@@ -1,10 +1,16 @@
 package com.audio.nplayer.feature.settings
 
 import com.audio.nplayer.core.datastore.SettingsRepository
+import com.audio.nplayer.core.model.AutoRewindMode
 import com.audio.nplayer.core.model.DisplaySettings
+import com.audio.nplayer.core.model.LibraryPrefs
+import com.audio.nplayer.core.model.LibraryTab
+import com.audio.nplayer.core.model.PlaybackSettings
+import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 import com.audio.nplayer.core.scanner.LibraryScanner
 import com.audio.nplayer.core.scanner.ScanState
+import com.audio.nplayer.feature.settings.tabs.TabsEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -25,21 +32,64 @@ import org.junit.Test
 class SettingsViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
+    private val repo = FakeSettingsRepository()
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
+    private fun vm() = SettingsViewModel(repo, FakeScanner())
+
     @Test
     fun `display toggles take effect immediately`() = runTest(dispatcher) {
-        val repo = FakeSettingsRepository()
-        val vm = SettingsViewModel(repo, FakeScanner())
-        backgroundScope.launch { vm.display.collect {} }
-
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
         vm.setThemeMode(ThemeMode.DARK)
         vm.setTrueBlack(true)
+        assertEquals(ThemeMode.DARK, vm.uiState.value.display.themeMode)
+        assertTrue(vm.uiState.value.display.trueBlack)
+    }
 
-        assertEquals(ThemeMode.DARK, vm.display.value.themeMode)
-        assertTrue(vm.display.value.trueBlack)
+    @Test
+    fun `skip intervals are set independently`() = runTest(dispatcher) {
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        vm.setSkipBack(10_000)
+        vm.setSkipForward(45_000)
+        assertEquals(10_000L, vm.uiState.value.playback.skipBackMs)
+        assertEquals(45_000L, vm.uiState.value.playback.skipForwardMs)
+    }
+
+    @Test
+    fun `auto-rewind options map to mode and amount`() = runTest(dispatcher) {
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        vm.setAutoRewind(RewindOption.FIXED_15)
+        assertEquals(AutoRewindMode.FIXED, vm.uiState.value.playback.autoRewindMode)
+        assertEquals(RewindOption.FIXED_15, RewindOption.of(vm.uiState.value.playback))
+        vm.setAutoRewind(RewindOption.OFF)
+        assertEquals(RewindOption.OFF, RewindOption.of(vm.uiState.value.playback))
+    }
+
+    @Test
+    fun `sleep settings keep the other fields`() = runTest(dispatcher) {
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        vm.setSleepDefault(45)
+        vm.setSleepFade(false)
+        assertEquals(SleepSettings(defaultMinutes = 45, fadeOut = false, shakeToExtend = true), vm.uiState.value.sleep)
+    }
+
+    @Test
+    fun `tabs editor keeps Books first and visible`() {
+        val tabs = LibraryTab.Default
+        assertEquals(tabs, TabsEditor.setVisible(tabs, LibraryTab.BOOKS, false))
+        assertEquals(tabs, TabsEditor.move(tabs, LibraryTab.AUTHORS, -1))
+        val hidden = TabsEditor.setVisible(tabs, LibraryTab.GENRES, false)
+        assertFalse(LibraryTab.GENRES in hidden)
+        assertEquals(LibraryTab.GENRES, TabsEditor.setVisible(hidden, LibraryTab.GENRES, true).last())
+        val moved = TabsEditor.move(tabs, LibraryTab.SERIES, -2)
+        assertEquals(listOf(LibraryTab.BOOKS, LibraryTab.SERIES, LibraryTab.AUTHORS, LibraryTab.NARRATORS), moved.take(4))
+        assertEquals(hidden, TabsEditor.move(hidden, LibraryTab.GENRES, 1)) // hidden tab: no-op
     }
 }
 
@@ -50,18 +100,26 @@ private class FakeScanner : LibraryScanner {
 
 private class FakeSettingsRepository : SettingsRepository {
     private val display = MutableStateFlow(DisplaySettings())
-    private val onboarding = MutableStateFlow(false)
+    private val playback = MutableStateFlow(PlaybackSettings())
+    private val sleep = MutableStateFlow(SleepSettings())
+    private val tabs = MutableStateFlow(LibraryTab.Default)
     override val displaySettings: Flow<DisplaySettings> = display
-    override val onboardingCompleted: Flow<Boolean> = onboarding
+    override val onboardingCompleted: Flow<Boolean> = MutableStateFlow(true)
+    override val playbackSettings: Flow<PlaybackSettings> = playback
+    override val libraryPrefs: Flow<LibraryPrefs> = MutableStateFlow(LibraryPrefs())
+    override val recentSearches: Flow<List<String>> = MutableStateFlow(emptyList())
+    override val sleepSettings: Flow<SleepSettings> = sleep
+    override val libraryTabs: Flow<List<LibraryTab>> = tabs
     override suspend fun setThemeMode(mode: ThemeMode) = display.update { it.copy(themeMode = mode) }
     override suspend fun setTrueBlack(enabled: Boolean) = display.update { it.copy(trueBlack = enabled) }
     override suspend fun setDynamicColor(enabled: Boolean) = display.update { it.copy(dynamicColor = enabled) }
-    override suspend fun setOnboardingCompleted(completed: Boolean) { onboarding.value = completed }
-    override val playbackSettings: Flow<com.audio.nplayer.core.model.PlaybackSettings> = MutableStateFlow(com.audio.nplayer.core.model.PlaybackSettings())
-    override suspend fun setDefaultSpeed(speed: Float) = Unit
-    override val libraryPrefs: Flow<com.audio.nplayer.core.model.LibraryPrefs> = MutableStateFlow(com.audio.nplayer.core.model.LibraryPrefs())
-    override val recentSearches: Flow<List<String>> = MutableStateFlow(emptyList())
-    override suspend fun setLibraryPrefs(prefs: com.audio.nplayer.core.model.LibraryPrefs) = Unit
+    override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+    override suspend fun setDefaultSpeed(speed: Float) = playback.update { it.copy(defaultSpeed = speed) }
+    override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = playback.update { it.copy(skipBackMs = backMs, skipForwardMs = forwardMs) }
+    override suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long) = playback.update { it.copy(autoRewindMode = mode, fixedRewindMs = fixedMs) }
+    override suspend fun setSleepSettings(settings: SleepSettings) { sleep.value = settings }
+    override suspend fun setLibraryTabs(tabs: List<LibraryTab>) { this.tabs.value = tabs }
+    override suspend fun setLibraryPrefs(prefs: LibraryPrefs) = Unit
     override suspend fun addRecentSearch(query: String) = Unit
     override suspend fun clearRecentSearches() = Unit
 }

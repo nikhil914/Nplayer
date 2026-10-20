@@ -91,6 +91,12 @@ internal class FakeSettings : SettingsRepository {
     override val playbackSettings: Flow<PlaybackSettings> = MutableStateFlow(PlaybackSettings())
     override val libraryPrefs = MutableStateFlow(LibraryPrefs())
     override val recentSearches = MutableStateFlow<List<String>>(emptyList())
+    override val sleepSettings = MutableStateFlow(com.audio.nplayer.core.model.SleepSettings())
+    override val libraryTabs = MutableStateFlow(com.audio.nplayer.core.model.LibraryTab.Default)
+    override suspend fun setSkipIntervals(backMs: Long, forwardMs: Long) = Unit
+    override suspend fun setAutoRewind(mode: com.audio.nplayer.core.model.AutoRewindMode, fixedMs: Long) = Unit
+    override suspend fun setSleepSettings(settings: com.audio.nplayer.core.model.SleepSettings) { sleepSettings.value = settings }
+    override suspend fun setLibraryTabs(tabs: List<com.audio.nplayer.core.model.LibraryTab>) { libraryTabs.value = tabs }
     override suspend fun setThemeMode(mode: ThemeMode) = Unit
     override suspend fun setTrueBlack(enabled: Boolean) = Unit
     override suspend fun setDynamicColor(enabled: Boolean) = Unit
@@ -114,6 +120,11 @@ internal class FakePlayer : PlayerConnection {
     override fun skipToNextChapter() = Unit
     override fun skipToPreviousChapter() = Unit
     override fun setSpeed(speed: Float, scope: SpeedScope) = Unit
+    override val sleepTimer: StateFlow<com.audio.nplayer.core.model.SleepTimerState> = MutableStateFlow(com.audio.nplayer.core.model.SleepTimerState.Off)
+    override fun setSleepTimer(minutes: Int) = Unit
+    override fun setSleepTimerEndOfChapter() = Unit
+    override fun cancelSleepTimer() = Unit
+    override fun extendSleepTimer() = Unit
     override fun restartBook(bookId: Long) = Unit
     override fun setRepeatChapter(enabled: Boolean) = Unit
     override fun addBookmark(note: String?) = Unit

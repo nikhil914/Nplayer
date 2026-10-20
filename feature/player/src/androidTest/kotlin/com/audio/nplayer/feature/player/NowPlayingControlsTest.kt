@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,10 +30,16 @@ class NowPlayingControlsTest {
         onSpeed = { speed, scope -> calls += "speed:$speed:$scope" },
         onAddBookmark = { calls += "bookmark" },
         onRepeatChapter = { calls += "repeat:$it" },
+        sleep = SleepTimerActions(
+            onMinutes = { calls += "sleep:$it" },
+            onEndOfChapter = { calls += "sleep:chapter" },
+            onCancel = { calls += "sleep:off" },
+            onExtend = { calls += "sleep:extend" },
+        ),
     )
 
-    private fun show(dark: Boolean = false) = rule.setContent {
-        ChapterTheme(darkTheme = dark) { NowPlayingScreen(PreviewPlayerState, actions) }
+    private fun show(dark: Boolean = false, state: PlayerUiState = PreviewPlayerState) = rule.setContent {
+        ChapterTheme(darkTheme = dark) { NowPlayingScreen(state, actions) }
     }
 
     @Test
@@ -75,5 +82,34 @@ class NowPlayingControlsTest {
         }
         rule.onNodeWithContentDescription("Chapter 4 of 4, Landfall", substring = true).assertExists()
         rule.onNodeWithText("Bookmarks").assertExists()
+    }
+
+    @Test
+    fun sleepTimerSheetStartsPresetAndEndOfChapter() {
+        show()
+        rule.onNodeWithContentDescription("Sleep timer").performClick()
+        rule.onNodeWithText("15 min").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Sleep timer").performClick()
+        rule.onNodeWithText("End of chapter").performClick()
+        assertEquals(listOf("sleep:15", "sleep:chapter"), calls)
+    }
+
+    @Test
+    fun runningSleepTimerShowsRemainingAndCanBeTurnedOff() {
+        val running = SleepTimerState.Countdown(totalMs = 900_000, remainingMs = 754_000, atElapsedMs = 0, running = false)
+        show(state = PreviewPlayerState.copy(sleepTimer = running))
+        rule.onNodeWithContentDescription("Sleep timer, 12:34").performClick()
+        rule.onNodeWithText("Restart").assertIsDisplayed()
+        rule.onNodeWithText("Turn off").performClick()
+        assertEquals(listOf("sleep:off"), calls)
+    }
+
+    @Test
+    fun skipButtonsFollowTheConfiguredInterval() {
+        show(state = PreviewPlayerState.copy(skipBackMs = 10_000, skipForwardMs = 45_000))
+        rule.onNodeWithContentDescription("Rewind 10 seconds").performClick()
+        rule.onNodeWithContentDescription("Forward 45 seconds").performClick()
+        assertEquals(listOf("back", "forward"), calls)
     }
 }

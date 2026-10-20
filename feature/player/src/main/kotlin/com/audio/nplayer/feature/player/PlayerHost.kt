@@ -117,6 +117,12 @@ fun PlayerHost(
             onRestart = { viewModel.restart() },
             onRepeatChapter = viewModel::setRepeatChapter,
             onOpenBook = { id -> expanded = false; onOpenBook(id) },
+            sleep = SleepTimerActions(
+                onMinutes = viewModel::setSleepTimer,
+                onEndOfChapter = viewModel::setSleepTimerEndOfChapter,
+                onCancel = viewModel::cancelSleepTimer,
+                onExtend = viewModel::extendSleepTimer,
+            ),
         )
     }
 
@@ -133,6 +139,7 @@ fun PlayerHost(
                         onOpen = { expanded = true },
                         onPlayPause = viewModel::playPause,
                         onForward = viewModel::skipForward,
+                        forwardSeconds = (state.skipForwardMs / 1_000).toInt(),
                         onSwipeDown = { if (!now.isPlaying) miniHiddenForBook = now.bookId },
                         coverModifier = Modifier.sharedCover(now.bookId),
                         modifier = Modifier.align(Alignment.BottomCenter),

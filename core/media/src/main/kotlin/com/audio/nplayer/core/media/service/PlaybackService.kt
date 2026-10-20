@@ -54,6 +54,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var exoPlayer: ExoPlayer
     private lateinit var player: ChapterAwarePlayer
     private lateinit var noisyHandler: BecomingNoisyHandler
+    private lateinit var sleepTimer: SleepTimerController
     private var session: MediaLibrarySession? = null
 
     private var settings = PlaybackSettings()
@@ -68,15 +69,17 @@ class PlaybackService : MediaLibraryService() {
         player = ChapterAwarePlayer(exoPlayer).apply { beforeResume = ::applyAutoRewind }
         noisyHandler = BecomingNoisyHandler(this, exoPlayer)
         player.addListener(PlayerEvents())
+        sleepTimer = SleepTimerController(this, player) { session }
 
-        session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader))
-            .setMediaButtonPreferences(skipButtons())
+        session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader, sleepTimer::onCommand))
+            .setMediaButtonPreferences(skipButtons(settings))
             .apply { sessionActivity()?.let(::setSessionActivity) }
             .build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_playback) },
         )
         lifecycleScope.launch { settingsRepository.playbackSettings.collect(::onSettings) }
+        lifecycleScope.launch { settingsRepository.sleepSettings.collect { sleepTimer.settings = it } }
         startTicker()
         restoreLastBook()
     }
@@ -93,6 +96,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         positions.save(player)
         noisyHandler.release()
+        sleepTimer.release()
         session?.run {
             release()
             session = null
@@ -101,23 +105,41 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    // Notification / lock screen: −30 s · play/pause · +30 s by default (M7 makes this configurable).
-    private fun skipButtons() = listOf(
-        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_30)
+    // Notification / lock screen: −N s · play/pause · +N s, N from Settings → Skip back / forward.
+    private fun skipButtons(s: PlaybackSettings) = listOf(
+        CommandButton.Builder(skipBackIcon(s.skipBackMs))
             .setPlayerCommand(Player.COMMAND_SEEK_BACK)
             .setDisplayName(getString(R.string.media_skip_back))
             .setSlots(CommandButton.SLOT_BACK)
             .build(),
-        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+        CommandButton.Builder(skipForwardIcon(s.skipForwardMs))
             .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
             .setDisplayName(getString(R.string.media_skip_forward))
             .setSlots(CommandButton.SLOT_FORWARD)
             .build(),
     )
 
+    private fun skipBackIcon(ms: Long): Int = when (ms) {
+        5_000L -> CommandButton.ICON_SKIP_BACK_5
+        10_000L -> CommandButton.ICON_SKIP_BACK_10
+        15_000L -> CommandButton.ICON_SKIP_BACK_15
+        30_000L -> CommandButton.ICON_SKIP_BACK_30
+        else -> CommandButton.ICON_SKIP_BACK
+    }
+
+    private fun skipForwardIcon(ms: Long): Int = when (ms) {
+        5_000L -> CommandButton.ICON_SKIP_FORWARD_5
+        10_000L -> CommandButton.ICON_SKIP_FORWARD_10
+        15_000L -> CommandButton.ICON_SKIP_FORWARD_15
+        30_000L -> CommandButton.ICON_SKIP_FORWARD_30
+        else -> CommandButton.ICON_SKIP_FORWARD
+    }
+
     private fun onSettings(new: PlaybackSettings) {
         val defaultChanged = new.defaultSpeed != settings.defaultSpeed
+        val skipChanged = new.skipBackMs != settings.skipBackMs || new.skipForwardMs != settings.skipForwardMs
         settings = new
+        if (skipChanged) session?.setMediaButtonPreferences(skipButtons(new))
         player.skipBackMs = new.skipBackMs
         player.skipForwardMs = new.skipForwardMs
         if (defaultChanged) loadedBookId?.let(::applyBookSpeed)
@@ -134,13 +156,14 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** 5×/s: repeat-chapter loop. Every second: chapter metadata + finished detection. Every 5 s: save. */
+    /** 5×/s: repeat-chapter loop + sleep timer. Every second: chapter metadata + finished detection. Every 5 s: save. */
     private fun startTicker() {
         lifecycleScope.launch {
             var ticks = 0
             while (isActive) {
                 delay(TICK_MS)
                 if (!player.isPlaying) continue
+                sleepTimer.tick() // before the repeat-chapter loop, so "end of chapter" still wins
                 player.enforceRepeatChapter()
                 if (++ticks % TICKS_PER_SECOND != 0) continue
                 player.notifyChapterChange()
@@ -193,6 +216,7 @@ class PlaybackService : MediaLibraryService() {
     private inner class PlayerEvents : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             positions.save(player)
+            sleepTimer.onIsPlayingChanged(isPlaying)
             if (isPlaying) {
                 finishedBooks.clear()
                 player.currentBookId()?.let(positions::markPlayed)
@@ -204,6 +228,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
             positions.save(player)
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) sleepTimer.onSeek()
             player.notifyChapterChange()
         }
 
@@ -219,6 +244,7 @@ class PlaybackService : MediaLibraryService() {
                 // End of the book: mark finished and stop. No auto-play of another book.
                 positions.save(player)
                 checkFinished()
+                sleepTimer.onPlaybackEnded()
             }
         }
     }
