@@ -1,9 +1,11 @@
 package com.audio.nplayer.feature.player
 
+import android.os.Build
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,34 +19,51 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.audio.nplayer.core.designsystem.component.BookCover
+import com.audio.nplayer.core.designsystem.component.CoverBackdrop
 import com.audio.nplayer.core.designsystem.component.PillButton
 import com.audio.nplayer.core.designsystem.component.formatClock
+import com.audio.nplayer.core.designsystem.component.rememberCoverColors
 import com.audio.nplayer.core.designsystem.icon.ChapterIcon
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
@@ -53,6 +72,7 @@ import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.SpeedScope
+import kotlin.math.abs
 
 /** User actions from Now Playing and its sheets. */
 internal class NowPlayingActions(
@@ -70,62 +90,72 @@ internal class NowPlayingActions(
     val onEditBookmark: (Bookmark, String, String) -> Unit = { _, _, _ -> },
     val onDeleteBookmark: (Bookmark) -> Unit = {},
     val onRestart: () -> Unit = {},
+    val onRepeatChapter: (Boolean) -> Unit = {},
+    val onOpenBook: (Long) -> Unit = {},
 )
 
-/** M4 Now Playing: chapter-aware progress, transport, speed, bookmarks, chapters. Visual polish in M5. */
+/** Light-on-tint colours used everywhere on Now Playing (independent of light/dark theme). */
+@Immutable
+private data class StageColors(val content: Color, val muted: Color, val chip: Color, val track: Color, val playIcon: Color)
+
+/**
+ * Now Playing. Background: the cover blurred (Android 12+) under a gradient of its dominant
+ * colour, so text and icons are always light-on-dark and readable in both themes.
+ * The cover swipes left/right for next/previous chapter.
+ */
 @Composable
-internal fun NowPlayingScreen(state: PlayerUiState, actions: NowPlayingActions, modifier: Modifier = Modifier) {
-    val colors = ChapterTheme.colors
+internal fun NowPlayingScreen(
+    state: PlayerUiState,
+    actions: NowPlayingActions,
+    modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
+) {
     val now = state.nowPlaying
+    val cover = rememberCoverColors(now?.coverUri, now?.bookTitle.orEmpty())
+    val stage = StageColors(
+        content = Color.White,
+        muted = Color.White.copy(alpha = 0.72f),
+        chip = Color.White.copy(alpha = 0.16f),
+        track = Color.White.copy(alpha = 0.28f),
+        playIcon = lerp(cover.dominant, Color.Black, 0.35f),
+    )
     var showChapters by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showBookmarkNote by rememberSaveable { mutableStateOf(false) }
 
-    Box(modifier.fillMaxSize().background(colors.background)) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = actions.onCollapse) {
-                    ChapterIconImage(ChapterIcons.ExpandMore, contentDescription = stringResource(R.string.player_collapse))
-                }
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.player_now_playing), style = ChapterTheme.typography.label, color = colors.onSurfaceMuted)
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.size(48.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            BookCover(now?.coverUri, now?.bookTitle.orEmpty(), Modifier.fillMaxWidth(0.8f).aspectRatio(1f))
-            Spacer(Modifier.height(20.dp))
-            Text(
-                now?.bookTitle ?: stringResource(R.string.player_nothing_playing),
-                style = ChapterTheme.typography.displayTitle, color = colors.onSurface,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            )
-            now?.author?.let { Text(it, style = ChapterTheme.typography.listSubtitle, color = colors.onSurfaceMuted, maxLines = 1) }
-            (state.currentChapter?.title ?: now?.chapterTitle)?.let {
-                Text(it, style = ChapterTheme.typography.label, color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            if (now?.isEnded == true) {
-                Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.body, color = colors.onSurfaceMuted)
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        StageBackground(now?.coverUri, cover.dominant)
+        CompositionLocalProvider(LocalContentColor provides stage.content) {
+            Column(
+                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TopBar(state, stage, actions)
                 Spacer(Modifier.height(8.dp))
-                PillButton(stringResource(R.string.player_start_again), actions.onRestart)
+                SwipeableCover(state, actions, coverModifier)
+                Spacer(Modifier.height(24.dp))
+                Titles(state, stage)
+                Spacer(Modifier.weight(1f))
+                if (now?.isEnded == true) {
+                    Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.body, color = stage.muted)
+                    Spacer(Modifier.height(8.dp))
+                    PillButton(stringResource(R.string.player_start_again), actions.onRestart)
+                    Spacer(Modifier.height(16.dp))
+                }
+                ProgressSection(state, stage, actions.onSeek)
+                Spacer(Modifier.height(8.dp))
+                TransportRow(isPlaying = now?.isPlaying == true, stage = stage, actions = actions)
+                Spacer(Modifier.height(12.dp))
+                SecondaryRow(
+                    speed = now?.speed ?: 1f,
+                    stage = stage,
+                    onSpeed = { showSpeed = true },
+                    onBookmark = { actions.onAddBookmark(null) },
+                    onBookmarkWithNote = { showBookmarkNote = true },
+                    onChapters = { showChapters = true },
+                )
                 Spacer(Modifier.height(16.dp))
             }
-            ProgressSection(state, actions.onSeek)
-            Spacer(Modifier.height(8.dp))
-            TransportRow(isPlaying = now?.isPlaying == true, actions = actions)
-            Spacer(Modifier.height(12.dp))
-            SecondaryRow(
-                speed = now?.speed ?: 1f,
-                onSpeed = { showSpeed = true },
-                onBookmark = { actions.onAddBookmark(null) },
-                onBookmarkWithNote = { showBookmarkNote = true },
-                onChapters = { showChapters = true },
-            )
-            Spacer(Modifier.height(16.dp))
         }
     }
 
@@ -154,10 +184,118 @@ internal fun NowPlayingScreen(state: PlayerUiState, actions: NowPlayingActions, 
     }
 }
 
+@Composable
+private fun StageBackground(coverUri: String?, dominant: Color) {
+    if (coverUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        CoverBackdrop(coverUri, Modifier.fillMaxSize().blur(72.dp))
+    }
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to lerp(dominant, Color.Black, 0.15f).copy(alpha = 0.82f),
+                0.55f to lerp(dominant, Color.Black, 0.55f).copy(alpha = 0.92f),
+                1f to Color.Black.copy(alpha = 0.96f),
+            ),
+        ),
+    )
+}
+
+@Composable
+private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = actions.onCollapse) {
+            ChapterIconImage(ChapterIcons.ExpandMore, contentDescription = stringResource(R.string.player_collapse))
+        }
+        Spacer(Modifier.weight(1f))
+        Text(stringResource(R.string.player_now_playing), style = ChapterTheme.typography.label, color = stage.muted)
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { OutputSwitcher.show(context) }) {
+            ChapterIconImage(ChapterIcons.Devices, contentDescription = stringResource(R.string.cd_output_switcher))
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                ChapterIconImage(ChapterIcons.MoreVert, contentDescription = stringResource(R.string.cd_player_menu))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+                val repeat = state.nowPlaying?.repeatChapter == true
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_repeat_chapter), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+                    trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
+                    onClick = { menu = false; actions.onRepeatChapter(!repeat) },
+                )
+                state.nowPlaying?.bookId?.let { id ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.player_go_to_book), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+                        onClick = { menu = false; actions.onOpenBook(id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Cover: swipe left → next chapter, swipe right → previous chapter. */
+@Composable
+private fun SwipeableCover(state: PlayerUiState, actions: NowPlayingActions, modifier: Modifier = Modifier) {
+    val now = state.nowPlaying
+    val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    val next by rememberUpdatedState(actions.onNextChapter)
+    val previous by rememberUpdatedState(actions.onPreviousChapter)
+    var dragX by remember { mutableFloatStateOf(0f) }
+    BookCover(
+        coverUri = now?.coverUri,
+        title = now?.bookTitle.orEmpty(),
+        modifier = modifier
+            .fillMaxWidth(0.82f)
+            .aspectRatio(1f)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragX = 0f },
+                    onHorizontalDrag = { change, amount -> dragX += amount; change.consume() },
+                    onDragEnd = {
+                        when {
+                            dragX < -thresholdPx -> next()
+                            dragX > thresholdPx -> previous()
+                        }
+                        dragX = 0f
+                    },
+                )
+            },
+    )
+}
+
+@Composable
+private fun Titles(state: PlayerUiState, stage: StageColors) {
+    val now = state.nowPlaying
+    Text(
+        now?.bookTitle ?: stringResource(R.string.player_nothing_playing),
+        style = ChapterTheme.typography.displayTitle, color = stage.content,
+        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+    )
+    now?.author?.let { Text(it, style = ChapterTheme.typography.listSubtitle, color = stage.muted, maxLines = 1) }
+    val chapter = state.currentChapter
+    val title = chapter?.title ?: now?.chapterTitle ?: return
+    val count = state.chapters.size.takeIf { it > 0 } ?: now?.chapterCount ?: 0
+    val number = (if (chapter != null) state.currentChapterIndex else now?.chapterIndex ?: 0) + 1
+    val minutesLeft = ((state.chapterDurationMs - state.chapterPositionMs).coerceAtLeast(0) / 60_000).toInt()
+    // TalkBack: "Chapter 4 of 23, 12 minutes left"
+    val spoken = stringResource(R.string.player_chapter_of, number, count) + ", " +
+        pluralStringResource(R.plurals.player_minutes_left, minutesLeft, minutesLeft)
+    Text(
+        title,
+        style = ChapterTheme.typography.label,
+        color = stage.content,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 6.dp).semantics { contentDescription = "$title, $spoken" },
+    )
+}
+
 /** Slider + time labels. Tap the labels to switch chapter ↔ whole-book progress. Remaining time accounts for speed. */
 @Composable
-private fun ProgressSection(state: PlayerUiState, onSeek: (Long) -> Unit) {
-    val colors = ChapterTheme.colors
+private fun ProgressSection(state: PlayerUiState, stage: StageColors, onSeek: (Long) -> Unit) {
     val now = state.nowPlaying
     var bookMode by rememberSaveable { mutableStateOf(false) }
     val chapterStart = state.currentChapter?.globalStartMs ?: 0
@@ -178,7 +316,7 @@ private fun ProgressSection(state: PlayerUiState, onSeek: (Long) -> Unit) {
             dragging = null
         },
         enabled = now != null,
-        colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.progressTrack),
+        colors = SliderDefaults.colors(thumbColor = stage.content, activeTrackColor = stage.content, inactiveTrackColor = stage.track),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = sliderLabel },
     )
     val toggleLabel = stringResource(R.string.cd_toggle_progress_mode)
@@ -191,30 +329,26 @@ private fun ProgressSection(state: PlayerUiState, onSeek: (Long) -> Unit) {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(formatClock(shownMs), style = ChapterTheme.typography.time, color = colors.onSurfaceMuted)
+        Text(formatClock(shownMs), style = ChapterTheme.typography.time, color = stage.muted)
         Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(if (bookMode) R.string.player_mode_book else R.string.player_mode_chapter),
-            style = ChapterTheme.typography.caption, color = colors.accent,
-        )
+        Text(stringResource(if (bookMode) R.string.player_mode_book else R.string.player_mode_chapter), style = ChapterTheme.typography.caption, color = stage.content)
         Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.player_time_remaining, formatClock(Speed.remainingAtSpeed(length - shownMs, speed))),
-            style = ChapterTheme.typography.time, color = colors.onSurfaceMuted,
+            style = ChapterTheme.typography.time, color = stage.muted,
         )
     }
 }
 
 @Composable
-private fun TransportRow(isPlaying: Boolean, actions: NowPlayingActions) {
-    val colors = ChapterTheme.colors
+private fun TransportRow(isPlaying: Boolean, stage: StageColors, actions: NowPlayingActions) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         TransportButton(ChapterIcons.SkipPrevious, stringResource(R.string.player_previous_chapter), actions.onPreviousChapter)
         TransportButton(ChapterIcons.Replay30, stringResource(R.string.player_rewind_30), actions.onSkipBack)
         FilledIconButton(
             onClick = actions.onPlayPause,
             modifier = Modifier.size(76.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = stage.content, contentColor = stage.playIcon),
         ) {
             ChapterIconImage(
                 if (isPlaying) ChapterIcons.Pause else ChapterIcons.Play,
@@ -231,23 +365,24 @@ private fun TransportRow(isPlaying: Boolean, actions: NowPlayingActions) {
 @Composable
 private fun SecondaryRow(
     speed: Float,
+    stage: StageColors,
     onSpeed: () -> Unit,
     onBookmark: () -> Unit,
     onBookmarkWithNote: () -> Unit,
     onChapters: () -> Unit,
 ) {
-    val colors = ChapterTheme.colors
     val speedText = formatSpeed(speed)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         val speedLabel = stringResource(R.string.cd_speed, speedText)
         Surface(
             onClick = onSpeed,
             shape = ChapterTheme.shapes.pill,
-            color = colors.card,
+            color = stage.chip,
+            contentColor = stage.content,
             modifier = Modifier.sizeIn(minHeight = 48.dp, minWidth = 72.dp).semantics { contentDescription = speedLabel },
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time, color = colors.onSurface)
+                Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time)
             }
         }
         val bookmarkLabel = stringResource(R.string.cd_add_bookmark)

@@ -40,6 +40,16 @@
     <string name="player_cancel">Cancel</string>
     <string name="player_delete">Delete</string>
 
+    <string name="cd_output_switcher">Choose audio output</string>
+    <string name="cd_player_menu">More options</string>
+    <string name="player_repeat_chapter">Repeat chapter</string>
+    <string name="player_go_to_book">Go to book</string>
+    <plurals name="player_minutes_left">
+        <item quantity="one">%1$d minute left</item>
+        <item quantity="other">%1$d minutes left</item>
+    </plurals>
+    <string name="cd_mini_player">%1$s, %2$s. Double-tap to open Now Playing. Swipe up to open.</string>
+
     <string name="player_jumped_to">Jumped to %1$s</string>
     <string name="player_undo">Undo</string>
 </resources>

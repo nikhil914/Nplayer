@@ -39,6 +39,9 @@ interface PlayerConnection {
     /** "Start again" for a finished book: position back to 0, status in progress, play. */
     fun restartBook(bookId: Long)
 
+    /** "Repeat chapter" (⋮ menu): loops the current chapter. */
+    fun setRepeatChapter(enabled: Boolean)
+
     /** Bookmark at the current position (title defaults to the chapter name). */
     fun addBookmark(note: String? = null)
 }

@@ -20,6 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -41,17 +46,38 @@ internal fun MiniPlayer(
     onPlayPause: () -> Unit,
     onForward: () -> Unit,
     modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
+    /** Swipe down on the mini player (only acted on while paused: hides it). */
+    onSwipeDown: () -> Unit = {},
 ) {
+    val thresholdPx = with(LocalDensity.current) { 32.dp.toPx() }
+    val open by rememberUpdatedState(onOpen)
+    val swipeDown by rememberUpdatedState(onSwipeDown)
     val colors = ChapterTheme.colors
     val openLabel = stringResource(R.string.player_open)
     Surface(
         color = colors.sheet,
+        contentColor = colors.onSurface,
         shape = ChapterTheme.shapes.cardGroup,
         shadowElevation = 6.dp,
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 8.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                // Swipe up → Now Playing; swipe down → hide (when paused).
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onVerticalDrag = { change, amount -> total += amount; change.consume() },
+                    onDragEnd = {
+                        when {
+                            total < -thresholdPx -> open()
+                            total > thresholdPx -> swipeDown()
+                        }
+                    },
+                )
+            },
     ) {
         Column {
             Row(
@@ -62,7 +88,7 @@ internal fun MiniPlayer(
                     .height(ChapterTheme.spacing.miniPlayerHeight)
                     .padding(start = 10.dp, end = 4.dp),
             ) {
-                BookCover(state.coverUri, state.bookTitle, Modifier.size(44.dp), shape = ChapterTheme.shapes.artworkSmall)
+                BookCover(state.coverUri, state.bookTitle, coverModifier.size(44.dp), shape = ChapterTheme.shapes.artworkSmall)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(state.bookTitle, style = ChapterTheme.typography.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)

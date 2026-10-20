@@ -3,6 +3,7 @@ package com.audio.nplayer.core.designsystem.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -62,8 +63,11 @@ fun ChapterTheme(
             colorScheme = colorScheme,
             typography = typography.toMaterialTypography(),
             shapes = shapes.toMaterialShapes(),
-            content = content,
-        )
+        ) {
+            // Icons/text outside a Surface or Scaffold (Now Playing, Search, Onboarding) would
+            // otherwise default to black and vanish in dark mode.
+            CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+        }
     }
 }
 

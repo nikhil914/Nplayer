@@ -134,16 +134,18 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Every second: chapter-boundary metadata and finished detection. Every 5 s while playing: save. */
+    /** 5×/s: repeat-chapter loop. Every second: chapter metadata + finished detection. Every 5 s: save. */
     private fun startTicker() {
         lifecycleScope.launch {
-            var seconds = 0
+            var ticks = 0
             while (isActive) {
-                delay(1_000)
+                delay(TICK_MS)
                 if (!player.isPlaying) continue
+                player.enforceRepeatChapter()
+                if (++ticks % TICKS_PER_SECOND != 0) continue
                 player.notifyChapterChange()
                 checkFinished()
-                if (++seconds % SAVE_EVERY_S == 0) positions.save(player)
+                if ((ticks / TICKS_PER_SECOND) % SAVE_EVERY_S == 0) positions.save(player)
             }
         }
     }
@@ -223,5 +225,7 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val SAVE_EVERY_S = 5
+        const val TICK_MS = 200L
+        const val TICKS_PER_SECOND = 5
     }
 }

@@ -77,6 +77,7 @@ class PlayerViewModel @Inject constructor(
     fun playBookmark(bookmark: Bookmark) = connection.seekToGlobal(bookmark.globalPositionMs)
     fun setSpeed(speed: Float, scope: SpeedScope) = connection.setSpeed(speed, scope)
     fun addBookmark(note: String? = null) = connection.addBookmark(note)
+    fun setRepeatChapter(enabled: Boolean) = connection.setRepeatChapter(enabled)
     fun restart() = uiState.value.nowPlaying?.bookId?.let(connection::restartBook)
 
     fun updateBookmark(bookmark: Bookmark, title: String, note: String) {

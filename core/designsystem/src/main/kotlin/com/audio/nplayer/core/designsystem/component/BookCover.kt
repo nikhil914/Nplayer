@@ -79,3 +79,9 @@ internal object GeneratedCoverColors {
 
     fun forTitle(title: String): Pair<Color, Color> = palette[Math.floorMod(title.lowercase().hashCode(), palette.size)]
 }
+
+/** Full-bleed cover image for backdrops (blurring is applied by the caller's modifier). */
+@Composable
+fun CoverBackdrop(coverUri: String, modifier: Modifier = Modifier) {
+    AsyncImage(model = coverUri, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
