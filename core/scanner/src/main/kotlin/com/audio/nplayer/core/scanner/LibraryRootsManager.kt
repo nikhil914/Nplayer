@@ -41,7 +41,10 @@ internal class DefaultLibraryRootsManager @Inject constructor(
 
     override suspend fun addFolder(treeUri: String): Boolean = withContext(Dispatchers.IO) {
         val uri = treeUri.toUri()
+        // Read+write when the picker granted it (needed for "Delete from device"); read-only otherwise.
         val granted = runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }.isSuccess || runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }.isSuccess
         if (!granted) return@withContext false
@@ -82,7 +85,10 @@ internal class DefaultLibraryRootsManager @Inject constructor(
     override suspend fun remove(root: LibraryRoot) = withContext(Dispatchers.IO) {
         if (root.type == LibraryRootType.SAF_TREE) {
             runCatching {
-                context.contentResolver.releasePersistableUriPermission(root.uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val flags = context.contentResolver.persistedUriPermissions.firstOrNull { it.uri == root.uri.toUri() }
+                    ?.let { (if (it.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or (if (it.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0) }
+                    ?: Intent.FLAG_GRANT_READ_URI_PERMISSION
+                context.contentResolver.releasePersistableUriPermission(root.uri.toUri(), flags)
             }
         }
         rootDao.delete(root.id) // cascades to its books, files, chapters and listening data

@@ -2,10 +2,11 @@ package com.audio.nplayer
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import com.audio.nplayer.feature.library.LibraryPaneTags
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +25,7 @@ class AppLaunchTest {
             compose.onAllNodesWithText("Chapter", substring = true).fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty()
         }
-        assertTrue(true)
+        // Phones never get the large-screen detail pane.
+        compose.onNodeWithTag(LibraryPaneTags.DETAIL).assertDoesNotExist()
     }
 }

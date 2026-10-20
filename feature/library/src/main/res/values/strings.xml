@@ -31,10 +31,75 @@
     <string name="library_empty_tab_body">%1$s will appear once your library has been scanned.</string>
     <string name="library_add_folder">Add folder</string>
 
+    <!-- Filters, sort and view -->
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_in_progress">In progress</string>
+    <string name="library_filter_not_started">Not started</string>
+    <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_favorites">Favourites</string>
+    <string name="library_sort_recently_played">Recently played</string>
+    <string name="library_sort_recently_added">Recently added</string>
+    <string name="library_sort_title">Title</string>
+    <string name="library_sort_author">Author</string>
+    <string name="library_sort_duration">Length</string>
+    <string name="library_sort_progress">Progress</string>
+    <string name="library_view_list">Show as list</string>
+    <string name="library_view_grid">Show as grid</string>
+    <string name="library_empty_filter">No books match this filter</string>
+    <string name="library_pick_a_book">Choose a book to see its details</string>
+    <string name="library_continue_listening">Continue listening</string>
+    <string name="library_shuffle">Shuffle all</string>
+    <string name="library_folder_access_lost">Access lost</string>
+    <plurals name="library_book_count">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+
+    <!-- Selection -->
+    <string name="library_select">Select</string>
+    <plurals name="library_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="library_selection_cancel">Cancel selection</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_action_play">Play</string>
+    <string name="library_action_collection">Collection</string>
+    <string name="library_action_finished">Finished</string>
+    <string name="library_action_unfinished">Unfinished</string>
+    <string name="library_action_edit">Edit</string>
+    <string name="library_action_hide">Hide</string>
+    <string name="library_action_delete">Delete</string>
+
+    <!-- Collections and dialogs -->
+    <string name="library_new_collection">New collection</string>
+    <string name="library_add_to_collection">Add to collection</string>
+    <string name="library_collection_name">Name</string>
+    <string name="library_rename_collection">Rename</string>
+    <string name="library_delete_collection">Delete collection</string>
+    <plurals name="library_added_to_collection">
+        <item quantity="one">%1$d book added to %2$s</item>
+        <item quantity="other">%1$d books added to %2$s</item>
+    </plurals>
+    <plurals name="library_delete_title">
+        <item quantity="one">Delete %1$d book?</item>
+        <item quantity="other">Delete %1$d books?</item>
+    </plurals>
+    <string name="library_delete_body">The audio files will be permanently deleted from your device. Books in folders without write access are removed from the library only.</string>
+    <plurals name="library_deleted">
+        <item quantity="one">%1$d book deleted</item>
+        <item quantity="other">%1$d books deleted</item>
+    </plurals>
+    <string name="library_delete_failed">%1$d could not be deleted</string>
+
     <string name="search_title">Search</string>
     <string name="search_hint">Search books, authors, chapters</string>
     <string name="search_empty">Search your library</string>
     <string name="search_clear">Clear search</string>
+    <string name="search_no_results">No results for “%1$s”</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear_recent">Clear</string>
+    <string name="search_chapters">Chapters</string>
 
     <string name="onboarding_title">Welcome to %1$s</string>
     <string name="onboarding_body">Chapter plays audiobooks stored on your device. No account and no internet needed.</string>

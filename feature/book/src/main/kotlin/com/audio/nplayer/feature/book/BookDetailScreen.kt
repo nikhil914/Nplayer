@@ -1,6 +1,26 @@
 package com.audio.nplayer.feature.book
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.style.TextOverflow
+import com.audio.nplayer.core.designsystem.component.ChoiceDialog
+import com.audio.nplayer.core.designsystem.component.ConfirmDialog
+import com.audio.nplayer.core.designsystem.component.DialogChoice
+import com.audio.nplayer.core.designsystem.component.TextInputDialog
+import com.audio.nplayer.core.designsystem.component.TopBarAction
+import com.audio.nplayer.core.model.CollectionSummary
+import com.audio.nplayer.core.designsystem.R as DesignR
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,30 +68,125 @@ import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 
+/** Navigation out of Book detail. [onBack] is null in the large-screen pane (no up button there). */
+class BookDetailNavigation(
+    val onBack: (() -> Unit)? = null,
+    val onEdit: (Long) -> Unit = {},
+    /** The book was hidden: leave the screen / clear the pane. */
+    val onClose: () -> Unit = { onBack?.invoke() },
+)
+
 @Composable
-internal fun BookDetailRoute(onBack: () -> Unit, viewModel: BookDetailViewModel = hiltViewModel()) {
+fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Modifier = Modifier) {
+    val viewModel = hiltViewModel<BookDetailViewModel, BookDetailViewModel.Factory>(key = "book_$bookId") { it.create(bookId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
+    val event by viewModel.events.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    LaunchedEffect(event) {
+        val e = event ?: return@LaunchedEffect
+        viewModel.consumeEvent()
+        when (e) {
+            BookDetailEvent.HIDDEN -> navigation.onClose()
+            BookDetailEvent.PROGRESS_RESET -> snackbar.showSnackbar(resources.getString(R.string.book_progress_reset))
+            BookDetailEvent.ADDED_TO_COLLECTION -> snackbar.showSnackbar(resources.getString(R.string.book_added_to_collection))
+        }
+    }
+    var dialog by rememberSaveable { mutableStateOf<BookDialog?>(null) }
     BookDetailScreen(
         state = state,
-        onBack = onBack,
-        onPlay = viewModel::onPlayClicked,
-        onChapter = viewModel::playChapter,
-        onBookmark = viewModel::playBookmark,
+        modifier = modifier,
+        onBack = navigation.onBack,
+        snackbar = snackbar,
+        callbacks = BookDetailCallbacks(
+            onPlay = viewModel::onPlayClicked,
+            onChapter = viewModel::playChapter,
+            onBookmark = viewModel::playBookmark,
+            onToggleFavorite = viewModel::toggleFavorite,
+            onEdit = { navigation.onEdit(bookId) },
+            onMarkFinished = viewModel::markFinished,
+            onMarkUnfinished = viewModel::markUnfinished,
+            onResetProgress = { dialog = BookDialog.RESET },
+            onAddToCollection = { dialog = if (collections.isEmpty()) BookDialog.NEW_COLLECTION else BookDialog.COLLECTION },
+            onHide = { dialog = BookDialog.HIDE },
+        ),
     )
+    BookDialogs(dialog, collections, viewModel, onDialog = { dialog = it })
 }
 
-/** Cover, metadata, Play/Resume, chapter list and bookmarks. Editing arrives in M6. */
+internal enum class BookDialog { RESET, HIDE, COLLECTION, NEW_COLLECTION }
+
+@Composable
+private fun BookDialogs(dialog: BookDialog?, collections: List<CollectionSummary>, viewModel: BookDetailViewModel, onDialog: (BookDialog?) -> Unit) {
+    val dismiss = { onDialog(null) }
+    when (dialog) {
+        null -> Unit
+        BookDialog.RESET -> ConfirmDialog(
+            title = stringResource(R.string.book_reset_title),
+            body = stringResource(R.string.book_reset_body),
+            confirmText = stringResource(R.string.book_reset_confirm),
+            onConfirm = { viewModel.resetProgress(); dismiss() },
+            onDismiss = dismiss,
+            destructive = true,
+        )
+        BookDialog.HIDE -> ConfirmDialog(
+            title = stringResource(R.string.book_hide_title),
+            body = stringResource(R.string.book_hide_body),
+            confirmText = stringResource(R.string.book_menu_hide),
+            onConfirm = { viewModel.hide(); dismiss() },
+            onDismiss = dismiss,
+        )
+        BookDialog.COLLECTION -> ChoiceDialog(
+            title = stringResource(R.string.book_menu_add_to_collection),
+            choices = collections.map { DialogChoice(it.id, it.name) },
+            onPick = { viewModel.addToCollection(it); dismiss() },
+            onDismiss = dismiss,
+            extraActionText = stringResource(R.string.book_new_collection),
+            onExtraAction = { onDialog(BookDialog.NEW_COLLECTION) },
+        )
+        BookDialog.NEW_COLLECTION -> TextInputDialog(
+            title = stringResource(R.string.book_new_collection),
+            label = stringResource(R.string.book_collection_name),
+            initial = "",
+            onConfirm = { viewModel.createCollection(it); dismiss() },
+            onDismiss = dismiss,
+        )
+    }
+}
+
+internal class BookDetailCallbacks(
+    val onPlay: () -> Unit = {},
+    val onChapter: (Chapter) -> Unit = {},
+    val onBookmark: (Bookmark) -> Unit = {},
+    val onToggleFavorite: () -> Unit = {},
+    val onEdit: () -> Unit = {},
+    val onMarkFinished: () -> Unit = {},
+    val onMarkUnfinished: () -> Unit = {},
+    val onResetProgress: () -> Unit = {},
+    val onAddToCollection: () -> Unit = {},
+    val onHide: () -> Unit = {},
+)
+
+/** Cover, metadata, Play/Resume, description, chapter list and bookmarks. */
 @Composable
 internal fun BookDetailScreen(
     state: BookDetailUiState,
-    onBack: () -> Unit,
-    onPlay: () -> Unit,
-    onChapter: (Chapter) -> Unit,
-    onBookmark: (Bookmark) -> Unit,
+    onBack: (() -> Unit)?,
+    callbacks: BookDetailCallbacks,
+    modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val title = (state as? BookDetailUiState.Ready)?.book?.title ?: stringResource(R.string.book_title_placeholder)
+    val ready = state as? BookDetailUiState.Ready
+    val title = ready?.book?.title ?: stringResource(R.string.book_title_placeholder)
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    LargeTitleScaffold(title = title, onNavigateUp = onBack) { padding ->
+    LargeTitleScaffold(
+        title = title,
+        modifier = modifier,
+        onNavigateUp = onBack,
+        actions = { if (ready != null) BookActions(ready.book, callbacks) },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + ChapterTheme.spacing.miniPlayerHeight + 32.dp),
@@ -80,20 +195,74 @@ internal fun BookDetailScreen(
                 BookDetailUiState.Loading -> Unit
                 BookDetailUiState.NotFound -> item { EmptyState(ChapterIcons.MenuBook, stringResource(R.string.book_not_found)) }
                 is BookDetailUiState.Ready -> {
-                    item(key = "header") { BookHeader(state, onPlay) }
+                    item(key = "header") { BookHeader(state, callbacks.onPlay) }
+                    item(key = "about") { AboutBook(state.book) }
                     if (state.chapters.isNotEmpty()) {
                         item(key = "chapters-header") { SectionHeader(stringResource(R.string.book_section_chapters), Modifier.padding(start = 16.dp)) }
-                        chapterItems(state.chapters, state.currentChapterIndex, onChapter)
+                        chapterItems(state.chapters, state.currentChapterIndex, callbacks.onChapter)
                     }
                     if (state.bookmarks.isNotEmpty()) {
                         item(key = "bookmarks-header") { SectionHeader(stringResource(R.string.book_section_bookmarks), Modifier.padding(start = 16.dp)) }
-                        bookmarkItems(state.bookmarks, onBookmark)
+                        bookmarkItems(state.bookmarks, callbacks.onBookmark)
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun BookActions(book: Book, callbacks: BookDetailCallbacks) {
+    var menu by remember { mutableStateOf(false) }
+    TopBarAction(
+        icon = if (book.isFavorite) ChapterIcons.FavoriteFilled else ChapterIcons.Favorite,
+        contentDescription = stringResource(if (book.isFavorite) R.string.book_unfavorite else R.string.book_favorite),
+        onClick = callbacks.onToggleFavorite,
+    )
+    Box {
+        TopBarAction(ChapterIcons.MoreVert, stringResource(DesignR.string.cd_more_options)) { menu = true }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+            val item = @Composable { label: Int, action: () -> Unit ->
+                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { menu = false; action() })
+            }
+            item(R.string.book_menu_edit, callbacks.onEdit)
+            if (book.status == BookStatus.FINISHED) item(R.string.book_menu_mark_unfinished, callbacks.onMarkUnfinished)
+            else item(R.string.book_menu_mark_finished, callbacks.onMarkFinished)
+            item(R.string.book_menu_reset, callbacks.onResetProgress)
+            item(R.string.book_menu_add_to_collection, callbacks.onAddToCollection)
+            item(R.string.book_menu_hide, callbacks.onHide)
+        }
+    }
+}
+
+/** Series, genre, year and the (expandable) description. */
+@Composable
+private fun AboutBook(book: Book) {
+    val facts = listOfNotNull(
+        book.series?.let { s -> book.seriesIndex?.let { stringResource(R.string.book_series_index, formatIndex(it), s) } ?: s },
+        book.genre,
+        book.year?.toString(),
+    )
+    if (facts.isEmpty() && book.description.isNullOrBlank()) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (facts.isNotEmpty()) {
+            Text(facts.joinToString(" · "), style = ChapterTheme.typography.listSubtitle, color = ChapterTheme.colors.onSurfaceMuted, textAlign = TextAlign.Center)
+        }
+        book.description?.takeIf { it.isNotBlank() }?.let { text ->
+            Text(
+                text = text,
+                style = ChapterTheme.typography.body,
+                color = ChapterTheme.colors.onSurface,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 12.dp).clickable(onClickLabel = stringResource(R.string.book_description_toggle)) { expanded = !expanded },
+            )
+        }
+    }
+}
+
+private fun formatIndex(index: Float): String = if (index % 1f == 0f) index.toInt().toString() else index.toString()
 
 @Composable
 private fun BookHeader(state: BookDetailUiState.Ready, onPlay: () -> Unit) {
@@ -193,7 +362,8 @@ private fun BookDetailPreview() {
     ChapterTheme {
         BookDetailScreen(
             BookDetailUiState.Ready(PreviewBook, PreviewChapters, emptyList(), isCurrent = true, isPlaying = false, currentChapterIndex = 1, positionMs = 2_400_000),
-            onBack = {}, onPlay = {}, onChapter = {}, onBookmark = {},
+            onBack = {},
+            callbacks = BookDetailCallbacks(),
         )
     }
 }

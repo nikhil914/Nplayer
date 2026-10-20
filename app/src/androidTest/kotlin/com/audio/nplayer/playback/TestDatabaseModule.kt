@@ -8,6 +8,8 @@ import com.audio.nplayer.core.database.dao.BookmarkDao
 import com.audio.nplayer.core.database.dao.SeekHistoryDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
+import com.audio.nplayer.core.database.dao.CollectionDao
+import com.audio.nplayer.core.database.dao.LibraryBrowseDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.di.DatabaseModule
@@ -47,4 +49,6 @@ object TestDatabaseModule {
     @Provides fun playbackPositionDao(db: ChapterDatabase): PlaybackPositionDao = db.playbackPositionDao()
     @Provides fun bookmarkDao(db: ChapterDatabase): BookmarkDao = db.bookmarkDao()
     @Provides fun seekHistoryDao(db: ChapterDatabase): SeekHistoryDao = db.seekHistoryDao()
+    @Provides fun collectionDao(db: ChapterDatabase): CollectionDao = db.collectionDao()
+    @Provides fun libraryBrowseDao(db: ChapterDatabase): LibraryBrowseDao = db.libraryBrowseDao()
 }

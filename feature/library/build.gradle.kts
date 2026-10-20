@@ -10,4 +10,5 @@ dependencies {
     implementation(projects.core.datastore)
     implementation(projects.core.database)
     implementation(projects.core.scanner)
+    implementation(projects.core.media)
 }

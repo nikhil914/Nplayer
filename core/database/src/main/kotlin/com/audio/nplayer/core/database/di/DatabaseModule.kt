@@ -10,9 +10,13 @@ import com.audio.nplayer.core.database.dao.BookmarkDao
 import com.audio.nplayer.core.database.dao.SeekHistoryDao
 import com.audio.nplayer.core.database.dao.BookFileDao
 import com.audio.nplayer.core.database.dao.ChapterDao
+import com.audio.nplayer.core.database.dao.CollectionDao
+import com.audio.nplayer.core.database.dao.LibraryBrowseDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
+import com.audio.nplayer.core.database.repository.LibraryActions
 import com.audio.nplayer.core.database.repository.LibraryRepository
+import com.audio.nplayer.core.database.repository.RoomLibraryActions
 import com.audio.nplayer.core.database.repository.RoomLibraryRepository
 import dagger.Binds
 import dagger.Module
@@ -39,6 +43,8 @@ object DatabaseModule {
     @Provides fun playbackPositionDao(db: ChapterDatabase): PlaybackPositionDao = db.playbackPositionDao()
     @Provides fun bookmarkDao(db: ChapterDatabase): BookmarkDao = db.bookmarkDao()
     @Provides fun seekHistoryDao(db: ChapterDatabase): SeekHistoryDao = db.seekHistoryDao()
+    @Provides fun collectionDao(db: ChapterDatabase): CollectionDao = db.collectionDao()
+    @Provides fun libraryBrowseDao(db: ChapterDatabase): LibraryBrowseDao = db.libraryBrowseDao()
 }
 
 @Module
@@ -46,4 +52,7 @@ object DatabaseModule {
 internal abstract class RepositoryModule {
     @Binds
     abstract fun bindLibraryRepository(impl: RoomLibraryRepository): LibraryRepository
+
+    @Binds
+    abstract fun bindLibraryActions(impl: RoomLibraryActions): LibraryActions
 }

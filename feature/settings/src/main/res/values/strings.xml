@@ -62,4 +62,8 @@
     <string name="settings_coming_soon">Coming in a later build</string>
 
     <string name="settings_cancel">Cancel</string>
+    <string name="settings_hidden_books">Hidden books</string>
+    <string name="settings_hidden_books_summary">Books you hid from the library</string>
+    <string name="settings_hidden_books_empty">No hidden books</string>
+    <string name="settings_unhide">Unhide</string>
 </resources>

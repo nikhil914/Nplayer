@@ -42,8 +42,11 @@ fun LargeTitleScaffold(
     title: String,
     modifier: Modifier = Modifier,
     onNavigateUp: (() -> Unit)? = null,
+    navigationIcon: ChapterIcon = ChapterIcons.ArrowBack,
+    navigationLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     contentWindowInsets: WindowInsets = WindowInsets(0.dp),
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -57,10 +60,11 @@ fun LargeTitleScaffold(
         contentColor = colors.onSurface,
         contentWindowInsets = contentWindowInsets,
         bottomBar = bottomBar,
+        snackbarHost = snackbarHost,
         topBar = {
             LargeTopAppBar(
                 title = { Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { onNavigateUp?.let { NavigateUpButton(it) } },
+                navigationIcon = { onNavigateUp?.let { NavigateUpButton(it, navigationIcon, navigationLabel) } },
                 actions = actions,
                 expandedHeight = largeTitleExpandedHeight(),
                 scrollBehavior = scrollBehavior,
@@ -90,9 +94,9 @@ private fun largeTitleExpandedHeight(): Dp {
 }
 
 @Composable
-private fun NavigateUpButton(onClick: () -> Unit) {
+private fun NavigateUpButton(onClick: () -> Unit, icon: ChapterIcon, label: String?) {
     IconButton(onClick = onClick) {
-        ChapterIconImage(ChapterIcons.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+        ChapterIconImage(icon, contentDescription = label ?: stringResource(R.string.cd_back))
     }
 }
 

@@ -1,16 +1,17 @@
 package com.audio.nplayer.feature.library
 
 import androidx.lifecycle.SavedStateHandle
-import com.audio.nplayer.core.database.repository.LibraryRepository
+import com.audio.nplayer.core.model.BookStatus
+import com.audio.nplayer.core.model.FileListItem
+import com.audio.nplayer.core.model.LibraryFilter
+import com.audio.nplayer.core.model.LibraryPrefs
+import com.audio.nplayer.core.model.LibrarySort
+import com.audio.nplayer.core.model.LibraryViewMode
 import com.audio.nplayer.core.model.BookListItem
-import com.audio.nplayer.core.model.LibraryRoot
 import com.audio.nplayer.core.model.LibraryTab
-import com.audio.nplayer.core.scanner.LibraryRootsManager
-import com.audio.nplayer.core.scanner.LibraryScanner
 import com.audio.nplayer.core.scanner.ScanState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,11 +32,14 @@ class LibraryViewModelTest {
     private val scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     private val scanner = FakeScanner(scanState)
     private val roots = FakeRootsManager()
+    private val actions = FakeActions()
+    private val settings = FakeSettings()
+    private val player = FakePlayer()
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, FakeRepository(books), scanner, roots)
+    private fun vm(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, FakeRepository(books), actions, scanner, roots, FakeFiles(deletable = setOf(1)), settings, player)
 
     @Test
     fun `defaults to the Books tab`() = runTest(dispatcher) {
@@ -74,27 +78,55 @@ class LibraryViewModelTest {
         vm().rescan()
         assertTrue(scanner.requests.single() == false)
     }
-}
 
-private class FakeRepository(override val books: Flow<List<BookListItem>>) : LibraryRepository {
-    override val roots: Flow<List<LibraryRoot>> = MutableStateFlow(emptyList())
-    override val bookCount: Flow<Int> = MutableStateFlow(0)
-    override fun observeBook(id: Long): Flow<com.audio.nplayer.core.model.Book?> = MutableStateFlow(null)
-    override fun observeChapters(bookId: Long): Flow<List<com.audio.nplayer.core.model.Chapter>> = MutableStateFlow(emptyList())
-    override fun observeBookmarks(bookId: Long): Flow<List<com.audio.nplayer.core.model.Bookmark>> = MutableStateFlow(emptyList())
-    override suspend fun updateBookmark(id: Long, title: String?, note: String?) = Unit
-    override suspend fun deleteBookmark(id: Long) = Unit
-}
+    @Test
+    fun `filter, sort and view mode are remembered in settings`() = runTest(dispatcher) {
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        vm.setFilter(LibraryFilter.FINISHED)
+        vm.setSort(LibrarySort.TITLE)
+        vm.toggleViewMode()
+        assertEquals(LibraryPrefs(LibraryFilter.FINISHED, LibrarySort.TITLE, LibraryViewMode.GRID), settings.libraryPrefs.value)
+    }
 
-private class FakeScanner(override val state: Flow<ScanState>) : LibraryScanner {
-    val requests = mutableListOf<Boolean>()
-    override fun requestScan(full: Boolean) { requests += full }
-}
+    @Test
+    fun `filter applies to the books list`() = runTest(dispatcher) {
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        books.value = PreviewBooks
+        vm.setFilter(LibraryFilter.FINISHED)
+        val finished = PreviewBooks.count { it.book.status == BookStatus.FINISHED }
+        assertEquals(finished, vm.uiState.value.books?.size)
+    }
 
-private class FakeRootsManager : LibraryRootsManager {
-    val added = mutableListOf<String>()
-    override suspend fun addFolder(treeUri: String): Boolean { added += treeUri; return true }
-    override suspend fun enableDeviceStorage() = Unit
-    override suspend fun remove(root: LibraryRoot) = Unit
-    override val deviceStoragePermission: String = "android.permission.READ_MEDIA_AUDIO"
+    @Test
+    fun `selection survives process death and actions clear it`() = runTest(dispatcher) {
+        books.value = PreviewBooks
+        val handle = SavedStateHandle()
+        vm(handle).toggleSelection(PreviewBooks[0].book.id)
+        val restored = vm(handle)
+        backgroundScope.launch { restored.uiState.collect {} }
+        assertEquals(setOf(PreviewBooks[0].book.id), restored.uiState.value.selection)
+
+        restored.markSelection(finished = true)
+        assertEquals(listOf("finished:[${PreviewBooks[0].book.id}]"), actions.calls)
+        assertTrue(restored.uiState.value.selection.isEmpty())
+    }
+
+    @Test
+    fun `delete removes only books whose files were deleted`() = runTest(dispatcher) {
+        books.value = PreviewBooks
+        val vm = vm()
+        backgroundScope.launch { vm.uiState.collect {} }
+        PreviewBooks.take(2).forEach { vm.toggleSelection(it.book.id) }
+        vm.deleteSelection()
+        assertEquals(listOf("remove:[1]"), actions.calls)
+        assertEquals(LibraryEvent.Deleted(count = 1, failed = 1), vm.events.value)
+    }
+
+    @Test
+    fun `playing a file starts its book at the file's position`() {
+        vm().playFile(FileListItem(9, 4, "Book", "02.mp3", 1_000, 60_000, null))
+        assertEquals(listOf(4L to 60_000L), player.played)
+    }
 }

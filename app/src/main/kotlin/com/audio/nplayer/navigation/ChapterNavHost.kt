@@ -14,14 +14,26 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.navOptions
 import com.audio.nplayer.core.designsystem.theme.ChapterMotion
 import com.audio.nplayer.feature.book.navigation.bookScreen
+import com.audio.nplayer.feature.book.navigation.editBookScreen
 import com.audio.nplayer.feature.book.navigation.navigateToBook
+import com.audio.nplayer.feature.book.navigation.navigateToEditBook
+import com.audio.nplayer.feature.book.BookDetailNavigation
+import com.audio.nplayer.feature.book.BookDetailRoute
+import com.audio.nplayer.feature.library.LibraryNavigation
+import com.audio.nplayer.feature.library.LibraryTwoPane
+import com.audio.nplayer.ui.adaptive.rememberUseTwoPane
 import com.audio.nplayer.feature.library.navigation.LibraryDestination
+import com.audio.nplayer.feature.library.navigation.bookListScreen
+import com.audio.nplayer.feature.library.navigation.navigateToCollection
+import com.audio.nplayer.feature.library.navigation.navigateToGroup
 import com.audio.nplayer.feature.library.navigation.OnboardingDestination
 import com.audio.nplayer.feature.library.navigation.libraryScreen
 import com.audio.nplayer.feature.library.navigation.navigateToSearch
 import com.audio.nplayer.feature.library.navigation.onboardingScreen
 import com.audio.nplayer.feature.library.navigation.searchScreen
+import com.audio.nplayer.feature.settings.navigation.hiddenBooksScreen
 import com.audio.nplayer.feature.settings.navigation.libraryFoldersScreen
+import com.audio.nplayer.feature.settings.navigation.navigateToHiddenBooks
 import com.audio.nplayer.feature.settings.navigation.navigateToLibraryFolders
 import com.audio.nplayer.feature.settings.navigation.navigateToSettings
 import com.audio.nplayer.feature.settings.navigation.settingsScreen
@@ -54,13 +66,31 @@ fun ChapterNavHost(
             },
         )
         libraryScreen(
-            onOpenSearch = navController::navigateToSearch,
-            onOpenSettings = navController::navigateToSettings,
-            onOpenBook = navController::navigateToBook,
+            LibraryNavigation(
+                onOpenSearch = { navController.navigateToSearch() },
+                onOpenSettings = navController::navigateToSettings,
+                onOpenBook = navController::navigateToBook,
+                onOpenGroup = navController::navigateToGroup,
+                onOpenCollection = navController::navigateToCollection,
+                onEditBook = navController::navigateToEditBook,
+            ),
+            twoPane = LibraryTwoPane(
+                enabled = { rememberUseTwoPane() },
+                detail = { bookId, onClose ->
+                    BookDetailRoute(bookId, BookDetailNavigation(onBack = null, onEdit = navController::navigateToEditBook, onClose = onClose))
+                },
+            ),
         )
-        searchScreen(onBack = navController::popBackStack)
-        bookScreen(onBack = navController::popBackStack)
-        settingsScreen(onBack = navController::popBackStack, onOpenLibraryFolders = navController::navigateToLibraryFolders)
+        bookListScreen(onBack = navController::popBackStack, onOpenBook = navController::navigateToBook)
+        searchScreen(onBack = navController::popBackStack, onOpenBook = navController::navigateToBook, onOpenGroup = navController::navigateToGroup)
+        bookScreen(onBack = navController::popBackStack, onEdit = navController::navigateToEditBook)
+        editBookScreen(onBack = navController::popBackStack)
+        settingsScreen(
+            onBack = navController::popBackStack,
+            onOpenLibraryFolders = { navController.navigateToLibraryFolders() },
+            onOpenHiddenBooks = { navController.navigateToHiddenBooks() },
+        )
+        hiddenBooksScreen(onBack = navController::popBackStack)
         libraryFoldersScreen(onBack = navController::popBackStack)
     }
 }
