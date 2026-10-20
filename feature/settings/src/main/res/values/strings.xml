@@ -11,7 +11,25 @@
 
     <string name="settings_library_folders">Library folders</string>
     <string name="settings_library_folders_summary">Add or remove folders that contain your books</string>
+    <string name="settings_rescan_now">Rescan now</string>
+    <string name="settings_rescan_now_summary">Look for new, changed or removed books</string>
     <string name="settings_manage_tabs">Manage tabs</string>
+
+    <string name="folders_title">Library folders</string>
+    <string name="folders_section_folders">Folders</string>
+    <string name="folders_section_device">Device storage</string>
+    <string name="folders_add">Add folder</string>
+    <string name="folders_add_summary">Pick a folder with one subfolder per book</string>
+    <string name="folders_empty">No folders yet</string>
+    <string name="folders_access_lost">Access lost. Tap to reconnect.</string>
+    <string name="folders_ok">Scanned automatically</string>
+    <string name="folders_remove">Remove %1$s</string>
+    <string name="folders_remove_title">Remove folder?</string>
+    <string name="folders_remove_body">Books from “%1$s” and their progress will be removed from the library. Files on your device are not touched.</string>
+    <string name="folders_remove_confirm">Remove</string>
+    <string name="folders_device_storage">Scan device storage</string>
+    <string name="folders_device_storage_summary">Audiobooks folder and files marked as audiobooks</string>
+    <string name="folders_device_storage_denied">Permission to read audio files was denied</string>
     <string name="settings_manage_tabs_summary">Reorder or hide Library tabs</string>
 
     <string name="settings_playback_speed">Default speed</string>

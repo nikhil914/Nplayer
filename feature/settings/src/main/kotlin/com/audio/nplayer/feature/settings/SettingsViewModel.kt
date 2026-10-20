@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.ThemeMode
+import com.audio.nplayer.core.scanner.LibraryScanner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,10 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
+    private val scanner: LibraryScanner,
 ) : ViewModel() {
+
+    fun rescan() = scanner.requestScan(full = false)
 
     val display: StateFlow<DisplaySettings> = settings.displaySettings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplaySettings())

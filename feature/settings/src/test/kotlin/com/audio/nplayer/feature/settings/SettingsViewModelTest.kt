@@ -3,6 +3,8 @@ package com.audio.nplayer.feature.settings
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.ThemeMode
+import com.audio.nplayer.core.scanner.LibraryScanner
+import com.audio.nplayer.core.scanner.ScanState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,7 +32,7 @@ class SettingsViewModelTest {
     @Test
     fun `display toggles take effect immediately`() = runTest(dispatcher) {
         val repo = FakeSettingsRepository()
-        val vm = SettingsViewModel(repo)
+        val vm = SettingsViewModel(repo, FakeScanner())
         backgroundScope.launch { vm.display.collect {} }
 
         vm.setThemeMode(ThemeMode.DARK)
@@ -39,6 +41,11 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, vm.display.value.themeMode)
         assertTrue(vm.display.value.trueBlack)
     }
+}
+
+private class FakeScanner : LibraryScanner {
+    override val state: Flow<ScanState> = MutableStateFlow(ScanState.Idle)
+    override fun requestScan(full: Boolean) = Unit
 }
 
 private class FakeSettingsRepository : SettingsRepository {

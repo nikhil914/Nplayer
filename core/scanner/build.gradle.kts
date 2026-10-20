@@ -10,6 +10,14 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(projects.core.database)
+
     implementation(libs.kotlinx.coroutines.android)
-    // WorkManager, Media3 metadata extraction and SAF queries are added in M2.
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    implementation(libs.androidx.media3.inspector)
+    implementation(libs.androidx.media3.exoplayer)
 }

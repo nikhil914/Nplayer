@@ -6,4 +6,10 @@
     <string name="cd_more_options">More options</string>
     <string name="cd_search">Search</string>
     <string name="cd_back">Navigate up</string>
+
+    <!-- Durations -->
+    <string name="duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="duration_minutes">%1$dm</string>
+    <string name="duration_less_than_minute">&lt;1m</string>
+    <string name="duration_left">%1$s left</string>
 </resources>

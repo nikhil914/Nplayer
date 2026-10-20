@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.ListRow
 import com.audio.nplayer.core.designsystem.component.PillButton
@@ -47,14 +48,22 @@ internal fun OnboardingRoute(
     onFinished: () -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
+    val storageDenied by viewModel.storageDenied.collectAsStateWithLifecycle()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { viewModel.onFolderPicked(it.toString(), onFinished) }
+    }
+    val requestStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.onStoragePermissionResult(granted, onFinished)
+    }
     OnboardingScreen(
-        onAddFolder = { viewModel.complete(onFinished) },
-        onScanDevice = { viewModel.complete(onFinished) },
+        storageDenied = storageDenied,
+        onAddFolder = { pickFolder.launch(null) },
+        onScanDevice = { requestStorage.launch(viewModel.deviceStoragePermission) },
     )
 }
 
 @Composable
-internal fun OnboardingScreen(onAddFolder: () -> Unit, onScanDevice: () -> Unit) {
+internal fun OnboardingScreen(storageDenied: Boolean, onAddFolder: () -> Unit, onScanDevice: () -> Unit) {
     val colors = ChapterTheme.colors
     Column(
         modifier = Modifier
@@ -110,6 +119,14 @@ internal fun OnboardingScreen(onAddFolder: () -> Unit, onScanDevice: () -> Unit)
             TextButton(onClick = onScanDevice) {
                 Text(stringResource(R.string.onboarding_scan_device), style = ChapterTheme.typography.label, color = colors.accent)
             }
+            if (storageDenied) {
+                Text(
+                    stringResource(R.string.onboarding_storage_denied),
+                    style = ChapterTheme.typography.caption,
+                    color = colors.onSurfaceMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -149,5 +166,5 @@ private fun NotificationPermissionGroup() {
 @PreviewLightDark
 @Composable
 private fun OnboardingPreview() {
-    ChapterTheme { OnboardingScreen({}, {}) }
+    ChapterTheme { OnboardingScreen(storageDenied = false, onAddFolder = {}, onScanDevice = {}) }
 }

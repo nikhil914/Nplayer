@@ -14,20 +14,17 @@ import kotlinx.serialization.Serializable
 @Serializable data object OnboardingDestination
 
 fun NavController.navigateToSearch(navOptions: NavOptions? = null) = navigate(SearchDestination, navOptions)
-fun NavController.navigateToOnboarding(navOptions: NavOptions? = null) = navigate(OnboardingDestination, navOptions)
 
 fun NavGraphBuilder.libraryScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBook: (Long) -> Unit,
-    onAddFolder: () -> Unit,
 ) {
     composable<LibraryDestination> {
         LibraryRoute(
             onOpenSearch = onOpenSearch,
             onOpenSettings = onOpenSettings,
             onOpenBook = onOpenBook,
-            onAddFolder = onAddFolder,
         )
     }
 }

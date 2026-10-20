@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scanner_untitled_chapter">Chapter %1$d</string>
+    <string name="scanner_device_storage">Device storage</string>
+    <string name="scanner_channel_name">Library scanning</string>
+    <string name="scanner_notification_title">Scanning your library</string>
+    <plurals name="scanner_notification_progress">
+        <item quantity="one">%1$d book found · %2$d files</item>
+        <item quantity="other">%1$d books found · %2$d files</item>
+    </plurals>
+</resources>

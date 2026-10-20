@@ -2,6 +2,19 @@
 <resources>
     <string name="library_title">Library</string>
     <string name="library_menu_settings">Settings</string>
+    <string name="library_menu_add_folder">Add folder</string>
+    <string name="library_menu_rescan">Rescan library</string>
+
+    <plurals name="library_scanning">
+        <item quantity="one">Scanning… %1$d book found</item>
+        <item quantity="other">Scanning… %1$d books found</item>
+    </plurals>
+    <string name="library_scan_failed">The last library scan failed</string>
+    <string name="library_scan_retry">Try again</string>
+    <string name="library_book_missing">Missing</string>
+    <string name="library_book_finished">Finished</string>
+    <string name="library_empty_scanned_title">No audiobooks found</string>
+    <string name="library_empty_scanned_body">Make sure each book is in its own subfolder of the folder you added, or add another folder.</string>
 
     <string name="library_tab_books">Books</string>
     <string name="library_tab_authors">Authors</string>
@@ -35,4 +48,5 @@
     <string name="onboarding_notifications_body">Allow notifications to control playback from the lock screen and notification shade.</string>
     <string name="onboarding_notifications_allow">Allow</string>
     <string name="onboarding_notifications_granted">Allowed</string>
+    <string name="onboarding_storage_denied">Allow access to audio files to scan device storage, or add a folder instead.</string>
 </resources>
