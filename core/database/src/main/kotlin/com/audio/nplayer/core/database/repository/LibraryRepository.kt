@@ -26,6 +26,8 @@ interface LibraryRepository {
     fun observeBookmarks(bookId: Long): Flow<List<Bookmark>>
     suspend fun updateBookmark(id: Long, title: String?, note: String?)
     suspend fun deleteBookmark(id: Long)
+    /** Book N+1 of the same series, for "Up next" when a book ends (null without series tags). */
+    suspend fun nextInSeries(bookId: Long): Book?
 }
 
 @Singleton
@@ -57,4 +59,6 @@ internal class RoomLibraryRepository @Inject constructor(
         bookmarkDao.update(id, title?.takeIf { it.isNotBlank() }, note?.takeIf { it.isNotBlank() })
 
     override suspend fun deleteBookmark(id: Long) = bookmarkDao.delete(id)
+
+    override suspend fun nextInSeries(bookId: Long): Book? = dao.nextInSeries(bookId)?.toModel()
 }

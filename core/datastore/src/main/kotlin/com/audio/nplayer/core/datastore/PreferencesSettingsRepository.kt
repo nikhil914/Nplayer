@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.audio.nplayer.core.model.AutoRewindMode
+import com.audio.nplayer.core.model.AutomationSettings
+import com.audio.nplayer.core.model.BackupSchedule
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.LibraryFilter
 import com.audio.nplayer.core.model.LibraryPrefs
@@ -135,6 +137,40 @@ internal class PreferencesSettingsRepository @Inject constructor(
 
     override suspend fun clearRecentSearches() = edit { it.remove(Keys.RECENT_SEARCHES) }
 
+    override val automationSettings: Flow<AutomationSettings> = dataStore.data
+        .map { it.toAutomation() }
+        .distinctUntilChanged()
+
+    override suspend fun updateAutomation(change: (AutomationSettings) -> AutomationSettings) = edit { prefs ->
+        val a = change(prefs.toAutomation())
+        prefs[Keys.AUTO_SLEEP] = a.autoSleep
+        prefs[Keys.AUTO_SLEEP_FROM] = a.autoSleepFromMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+        prefs[Keys.AUTO_SLEEP_UNTIL] = a.autoSleepUntilMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+        prefs[Keys.SKIP_INTRO_S] = a.skipIntroSeconds.coerceIn(0, MAX_INTRO_OUTRO_S)
+        prefs[Keys.SKIP_OUTRO_S] = a.skipOutroSeconds.coerceIn(0, MAX_INTRO_OUTRO_S)
+        prefs[Keys.NOTIFICATION_BOOKMARK] = a.notificationBookmark
+        prefs[Keys.WATCH_FOLDERS] = a.watchFolders
+        prefs[Keys.BACKUP_SCHEDULE] = a.backupSchedule.name
+        a.backupFolderUri?.let { prefs[Keys.BACKUP_FOLDER] = it } ?: prefs.remove(Keys.BACKUP_FOLDER)
+        prefs[Keys.LAST_BACKUP_AT] = a.lastBackupAt
+    }
+
+    private fun Preferences.toAutomation(): AutomationSettings {
+        val d = AutomationSettings()
+        return AutomationSettings(
+            autoSleep = this[Keys.AUTO_SLEEP] ?: d.autoSleep,
+            autoSleepFromMinute = this[Keys.AUTO_SLEEP_FROM] ?: d.autoSleepFromMinute,
+            autoSleepUntilMinute = this[Keys.AUTO_SLEEP_UNTIL] ?: d.autoSleepUntilMinute,
+            skipIntroSeconds = this[Keys.SKIP_INTRO_S] ?: d.skipIntroSeconds,
+            skipOutroSeconds = this[Keys.SKIP_OUTRO_S] ?: d.skipOutroSeconds,
+            notificationBookmark = this[Keys.NOTIFICATION_BOOKMARK] ?: d.notificationBookmark,
+            watchFolders = this[Keys.WATCH_FOLDERS] ?: d.watchFolders,
+            backupSchedule = enumOr(this[Keys.BACKUP_SCHEDULE], d.backupSchedule),
+            backupFolderUri = this[Keys.BACKUP_FOLDER],
+            lastBackupAt = this[Keys.LAST_BACKUP_AT] ?: d.lastBackupAt,
+        )
+    }
+
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 
@@ -157,6 +193,8 @@ internal class PreferencesSettingsRepository @Inject constructor(
     private companion object {
         const val SEPARATOR = "\u001F"
         const val MAX_RECENT = 10
+        const val MINUTES_PER_DAY = 24 * 60
+        const val MAX_INTRO_OUTRO_S = 120
     }
 
     private object Keys {
@@ -182,5 +220,15 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val SKIP_SILENCE = booleanPreferencesKey("sound_skip_silence")
         val VOICE_BOOST_DB = intPreferencesKey("sound_voice_boost_db")
         val MONO_AUDIO = booleanPreferencesKey("sound_mono")
+        val AUTO_SLEEP = booleanPreferencesKey("auto_sleep")
+        val AUTO_SLEEP_FROM = intPreferencesKey("auto_sleep_from_minute")
+        val AUTO_SLEEP_UNTIL = intPreferencesKey("auto_sleep_until_minute")
+        val SKIP_INTRO_S = intPreferencesKey("auto_skip_intro_s")
+        val SKIP_OUTRO_S = intPreferencesKey("auto_skip_outro_s")
+        val NOTIFICATION_BOOKMARK = booleanPreferencesKey("auto_notification_bookmark")
+        val WATCH_FOLDERS = booleanPreferencesKey("auto_watch_folders")
+        val BACKUP_SCHEDULE = stringPreferencesKey("auto_backup_schedule")
+        val BACKUP_FOLDER = stringPreferencesKey("auto_backup_folder")
+        val LAST_BACKUP_AT = longPreferencesKey("auto_backup_last_at")
     }
 }

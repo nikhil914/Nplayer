@@ -38,6 +38,7 @@ internal class FakeRepository(override val books: Flow<List<BookListItem>>) : Li
     override fun observeBookmarks(bookId: Long): Flow<List<Bookmark>> = MutableStateFlow(emptyList())
     override suspend fun updateBookmark(id: Long, title: String?, note: String?) = Unit
     override suspend fun deleteBookmark(id: Long) = Unit
+    override suspend fun nextInSeries(bookId: Long): Book? = null
 }
 
 internal class FakeScanner(override val state: Flow<ScanState>) : LibraryScanner {
@@ -86,6 +87,9 @@ internal class FakeFiles(private val deletable: Set<Long> = emptySet()) : BookFi
 }
 
 internal class FakeSettings : SettingsRepository {
+    val automation = MutableStateFlow(com.audio.nplayer.core.model.AutomationSettings())
+    override val automationSettings: Flow<com.audio.nplayer.core.model.AutomationSettings> = automation
+    override suspend fun updateAutomation(change: (com.audio.nplayer.core.model.AutomationSettings) -> com.audio.nplayer.core.model.AutomationSettings) { automation.value = change(automation.value) }
     override val displaySettings: Flow<DisplaySettings> = MutableStateFlow(DisplaySettings())
     override val onboardingCompleted: Flow<Boolean> = MutableStateFlow(true)
     override val playbackSettings: Flow<PlaybackSettings> = MutableStateFlow(PlaybackSettings())

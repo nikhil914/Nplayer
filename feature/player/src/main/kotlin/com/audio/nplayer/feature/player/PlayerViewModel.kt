@@ -8,6 +8,7 @@ import com.audio.nplayer.core.media.PlayerConnection
 import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.SleepTimerState
+import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.NowPlaying
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -39,6 +41,8 @@ data class PlayerUiState(
     val skipForwardMs: Long = PlaybackSettings().skipForwardMs,
     val skipSilence: Boolean = false,
     val voiceBoostDb: Int = 0,
+    /** Shown when the book has ended and the library has the next book of its series. */
+    val nextInSeries: Book? = null,
 ) {
     val currentChapter: Chapter? get() = chapters.getOrNull(currentChapterIndex)
 
@@ -60,6 +64,11 @@ class PlayerViewModel @Inject constructor(
 
     private val bookId: Flow<Long?> = connection.nowPlaying.map { it?.bookId }.distinctUntilChanged()
 
+    private val nextInSeries: Flow<Book?> = connection.nowPlaying
+        .map { now -> now?.bookId?.takeIf { now.isEnded } }
+        .distinctUntilChanged()
+        .mapLatest { id -> id?.let { runCatching { repository.nextInSeries(it) }.getOrNull() } }
+
     private val extras: Flow<PlayerExtras> = combine(connection.sleepTimer, settings.sleepSettings, settings.playbackSettings) { timer, sleep, playback ->
         PlayerExtras(timer, sleep.defaultMinutes, playback.skipBackMs, playback.skipForwardMs, playback.skipSilence, playback.voiceBoostDb)
     }
@@ -69,7 +78,8 @@ class PlayerViewModel @Inject constructor(
         bookId.flatMapLatest { id -> id?.let(repository::observeChapters) ?: flowOf(emptyList()) },
         bookId.flatMapLatest { id -> id?.let(repository::observeBookmarks) ?: flowOf(emptyList()) },
         extras,
-    ) { now, chapters, bookmarks, x ->
+        nextInSeries,
+    ) { now, chapters, bookmarks, x, next ->
         PlayerUiState(
             nowPlaying = now,
             chapters = chapters,
@@ -81,6 +91,7 @@ class PlayerViewModel @Inject constructor(
             skipForwardMs = x.skipForwardMs,
             skipSilence = x.skipSilence,
             voiceBoostDb = x.voiceBoostDb,
+            nextInSeries = next,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerUiState())
 
@@ -110,6 +121,7 @@ class PlayerViewModel @Inject constructor(
     fun addBookmark(note: String? = null) = connection.addBookmark(note)
     fun setRepeatChapter(enabled: Boolean) = connection.setRepeatChapter(enabled)
     fun restart() = uiState.value.nowPlaying?.bookId?.let(connection::restartBook)
+    fun playNextInSeries() = uiState.value.nextInSeries?.id?.let { connection.playBook(it) }
 
     fun setSleepTimer(minutes: Int) = connection.setSleepTimer(minutes)
     fun setSleepTimerEndOfChapter() = connection.setSleepTimerEndOfChapter()

@@ -116,6 +116,7 @@ fun PlayerHost(
             onEditBookmark = viewModel::updateBookmark,
             onDeleteBookmark = viewModel::deleteBookmark,
             onRestart = { viewModel.restart() },
+            onPlayNextInSeries = { viewModel.playNextInSeries() },
             onRepeatChapter = viewModel::setRepeatChapter,
             onOpenBook = { id -> expanded = false; onOpenBook(id) },
             onSkipSilence = viewModel::setSkipSilence,

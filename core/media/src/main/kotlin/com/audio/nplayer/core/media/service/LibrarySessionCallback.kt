@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
+import com.audio.nplayer.core.media.ServiceCommands
 import com.audio.nplayer.core.media.SleepTimerSession
 import com.google.common.util.concurrent.Futures
 import androidx.media3.common.MediaItem
@@ -43,6 +44,8 @@ internal class LibrarySessionCallback(
     private val allowExternalStart: () -> Boolean = { true },
     /** Handles the sleep-timer custom commands (see [SleepTimerSession]). */
     private val onSleepCommand: (action: String, args: Bundle) -> Unit = { _, _ -> },
+    /** Handles [ServiceCommands] (notification bookmark). */
+    private val onServiceCommand: (action: String) -> Unit = {},
 ) : MediaLibrarySession.Callback {
 
     /**
@@ -59,7 +62,10 @@ internal class LibrarySessionCallback(
 
     private fun sessionCommands(): SessionCommands =
         MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-            .apply { SleepTimerSession.commands.forEach(::add) }
+            .apply {
+                SleepTimerSession.commands.forEach(::add)
+                ServiceCommands.commands.forEach(::add)
+            }
             .build()
 
     override fun onCustomCommand(
@@ -68,10 +74,12 @@ internal class LibrarySessionCallback(
         customCommand: SessionCommand,
         args: Bundle,
     ): ListenableFuture<SessionResult> {
-        if (SleepTimerSession.commands.none { it.customAction == customCommand.customAction }) {
-            return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        val action = customCommand.customAction
+        when {
+            SleepTimerSession.commands.any { it.customAction == action } -> onSleepCommand(action, args)
+            ServiceCommands.commands.any { it.customAction == action } -> onServiceCommand(action)
+            else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         }
-        onSleepCommand(customCommand.customAction, args)
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 

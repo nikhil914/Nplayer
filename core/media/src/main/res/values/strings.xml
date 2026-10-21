@@ -18,4 +18,12 @@
         <item quantity="one">%1$d book</item>
         <item quantity="other">%1$d books</item>
     </plurals>
+
+    <!-- Notification bookmark, auto sleep timer -->
+    <string name="media_add_bookmark">Bookmark</string>
+    <string name="media_bookmark_added">Bookmark added</string>
+    <plurals name="media_auto_sleep_started">
+        <item quantity="one">Sleep timer started: %1$d minute</item>
+        <item quantity="other">Sleep timer started: %1$d minutes</item>
+    </plurals>
 </resources>

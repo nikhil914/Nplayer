@@ -132,6 +132,9 @@ private class FakeScanner : LibraryScanner {
 }
 
 private class FakeSettingsRepository : SettingsRepository {
+    val automation = MutableStateFlow(com.audio.nplayer.core.model.AutomationSettings())
+    override val automationSettings: Flow<com.audio.nplayer.core.model.AutomationSettings> = automation
+    override suspend fun updateAutomation(change: (com.audio.nplayer.core.model.AutomationSettings) -> com.audio.nplayer.core.model.AutomationSettings) { automation.value = change(automation.value) }
     private val display = MutableStateFlow(DisplaySettings())
     private val playback = MutableStateFlow(PlaybackSettings())
     private val sleep = MutableStateFlow(SleepSettings())

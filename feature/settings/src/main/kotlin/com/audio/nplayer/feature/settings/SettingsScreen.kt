@@ -35,6 +35,8 @@ import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
 import com.audio.nplayer.core.designsystem.component.SwitchRow
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.model.AutomationSettings
+import com.audio.nplayer.core.model.BackupSchedule
 import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 
@@ -66,6 +68,15 @@ internal class SettingsCallbacks(
     val onSleepDefault: (Int) -> Unit = {},
     val onSleepFade: (Boolean) -> Unit = {},
     val onSleepShake: (Boolean) -> Unit = {},
+    val onAutoSleep: (Boolean) -> Unit = {},
+    val onAutoSleepFrom: (Int) -> Unit = {},
+    val onAutoSleepUntil: (Int) -> Unit = {},
+    val onSkipIntro: (Int) -> Unit = {},
+    val onSkipOutro: (Int) -> Unit = {},
+    val onNotificationBookmark: (Boolean) -> Unit = {},
+    val onWatchFolders: (Boolean) -> Unit = {},
+    val onBackupSchedule: (BackupSchedule) -> Unit = {},
+    val onBackupFolder: () -> Unit = {},
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
 )
@@ -88,6 +99,15 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
         uri?.let { viewModel.import(it.toString()) }
     }
     var confirmImport by rememberSaveable { mutableStateOf(false) }
+    // Scheduled backup: a folder is chosen (and its access kept) before the schedule is saved.
+    var pendingSchedule by rememberSaveable { mutableStateOf(BackupSchedule.DAILY) }
+    val context = LocalContext.current
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
+        viewModel.setBackupSchedule(pendingSchedule, uri.toString())
+    }
     SettingsScreen(
         state = state,
         snackbar = snackbar,
@@ -109,6 +129,25 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onSleepDefault = viewModel::setSleepDefault,
             onSleepFade = viewModel::setSleepFade,
             onSleepShake = viewModel::setSleepShake,
+            onAutoSleep = viewModel::setAutoSleep,
+            onAutoSleepFrom = viewModel::setAutoSleepFrom,
+            onAutoSleepUntil = viewModel::setAutoSleepUntil,
+            onSkipIntro = viewModel::setSkipIntro,
+            onSkipOutro = viewModel::setSkipOutro,
+            onNotificationBookmark = viewModel::setNotificationBookmark,
+            onWatchFolders = viewModel::setWatchFolders,
+            onBackupSchedule = { schedule ->
+                if (schedule != BackupSchedule.OFF && state.automation.backupFolderUri == null) {
+                    pendingSchedule = schedule
+                    folderLauncher.launch(null)
+                } else {
+                    viewModel.setBackupSchedule(schedule)
+                }
+            },
+            onBackupFolder = {
+                pendingSchedule = state.automation.backupSchedule.takeIf { it != BackupSchedule.OFF } ?: BackupSchedule.WEEKLY
+                folderLauncher.launch(null)
+            },
             onExport = { exportLauncher.launch(backupFileName()) },
             onImport = { confirmImport = true },
         ),
@@ -143,7 +182,10 @@ private fun BackupEvent.message(resources: android.content.res.Resources): Strin
     BackupEvent.Failed -> resources.getString(R.string.settings_backup_failed)
 }
 
-internal enum class SettingsDialog { THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT, VOICE_BOOST }
+internal enum class SettingsDialog {
+    THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT, VOICE_BOOST,
+    SKIP_INTRO, SKIP_OUTRO, AUTO_SLEEP_FROM, AUTO_SLEEP_UNTIL, BACKUP_SCHEDULE,
+}
 
 @Composable
 internal fun SettingsScreen(
@@ -168,13 +210,13 @@ internal fun SettingsScreen(
             item("library") { LibraryGroup(state, navigation, callbacks) }
             item("playback") { PlaybackGroup(state, callbacks, open) }
             item("sound") { SoundGroup(state, callbacks, open) }
-            item("sleep") { SleepGroup(state.sleep, callbacks, open) }
+            item("sleep") { SleepGroup(state, callbacks, open) }
             item("display") { DisplayGroup(state, callbacks, open) }
-            item("data") { DataGroup(navigation, callbacks) }
+            item("data") { DataGroup(state, navigation, callbacks, open) }
             item("about") { AboutGroup(navigation) }
         }
     }
-    SettingsDialogs(dialog, state, callbacks, onDismiss = { dialog = null })
+    SettingsDialogs(dialog, state, callbacks, onDismiss = { dialog = null }, onDismissThen = { dialog = it })
 }
 
 @Composable
@@ -185,6 +227,7 @@ private fun LibraryGroup(state: SettingsUiState, navigation: SettingsNavigation,
         row { ListRow(stringResource(R.string.settings_hidden_books), summary = stringResource(R.string.settings_hidden_books_summary), onClick = navigation.onOpenHiddenBooks) }
         row { ListRow(stringResource(R.string.settings_rescan_now), summary = stringResource(R.string.settings_rescan_now_summary), onClick = callbacks.onRescan) }
         row { SwitchRow(stringResource(R.string.settings_rescan_on_start), state.rescanOnStart, callbacks.onRescanOnStart, summary = stringResource(R.string.settings_rescan_on_start_summary)) }
+        row { SwitchRow(stringResource(R.string.settings_watch_folders), state.automation.watchFolders, callbacks.onWatchFolders, summary = stringResource(R.string.settings_watch_folders_summary)) }
     }
 }
 
@@ -201,6 +244,16 @@ private fun PlaybackGroup(state: SettingsUiState, callbacks: SettingsCallbacks, 
                 summary = rewindLabel(RewindOption.of(playback)),
                 summaryIsValue = true,
                 onClick = { open(SettingsDialog.REWIND) },
+            )
+        }
+        row { ListRow(stringResource(R.string.settings_skip_intro), summary = introLabel(state.automation.skipIntroSeconds), summaryIsValue = true, onClick = { open(SettingsDialog.SKIP_INTRO) }) }
+        row { ListRow(stringResource(R.string.settings_skip_outro), summary = introLabel(state.automation.skipOutroSeconds), summaryIsValue = true, onClick = { open(SettingsDialog.SKIP_OUTRO) }) }
+        row {
+            SwitchRow(
+                stringResource(R.string.settings_notification_bookmark),
+                state.automation.notificationBookmark,
+                callbacks.onNotificationBookmark,
+                summary = stringResource(R.string.settings_notification_bookmark_summary),
             )
         }
         row {
@@ -235,7 +288,9 @@ private fun boostLabel(db: Int, resources: android.content.res.Resources): Strin
     if (db == 0) resources.getString(R.string.settings_voice_boost_off) else resources.getString(R.string.settings_voice_boost_db, db)
 
 @Composable
-private fun SleepGroup(sleep: SleepSettings, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+private fun SleepGroup(state: SettingsUiState, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+    val sleep = state.sleep
+    val auto = state.automation
     CardGroup(header = stringResource(R.string.settings_section_sleep)) {
         row {
             ListRow(
@@ -250,6 +305,16 @@ private fun SleepGroup(sleep: SleepSettings, callbacks: SettingsCallbacks, open:
         }
         row {
             SwitchRow(stringResource(R.string.settings_sleep_shake), sleep.shakeToExtend, callbacks.onSleepShake, summary = stringResource(R.string.settings_sleep_shake_summary))
+        }
+        row { SwitchRow(stringResource(R.string.settings_auto_sleep), auto.autoSleep, callbacks.onAutoSleep, summary = stringResource(R.string.settings_auto_sleep_summary)) }
+        row {
+            ListRow(
+                stringResource(R.string.settings_auto_sleep_hours),
+                summary = stringResource(R.string.settings_auto_sleep_range, timeLabel(auto.autoSleepFromMinute), timeLabel(auto.autoSleepUntilMinute)),
+                summaryIsValue = true,
+                enabled = auto.autoSleep,
+                onClick = { open(SettingsDialog.AUTO_SLEEP_FROM) },
+            )
         }
     }
 }
@@ -282,8 +347,26 @@ private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, o
 }
 
 @Composable
-private fun DataGroup(navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
+private fun DataGroup(state: SettingsUiState, navigation: SettingsNavigation, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+    val auto = state.automation
     CardGroup(header = stringResource(R.string.settings_section_data)) {
+        row {
+            ListRow(
+                stringResource(R.string.settings_auto_backup),
+                summary = stringResource(auto.backupSchedule.labelRes),
+                summaryIsValue = true,
+                onClick = { open(SettingsDialog.BACKUP_SCHEDULE) },
+            )
+        }
+        if (auto.backupSchedule != BackupSchedule.OFF) {
+            row {
+                ListRow(
+                    stringResource(R.string.settings_backup_folder),
+                    summary = backupFolderSummary(auto),
+                    onClick = callbacks.onBackupFolder,
+                )
+            }
+        }
         row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary), onClick = callbacks.onExport) }
         row { ListRow(stringResource(R.string.settings_import), summary = stringResource(R.string.settings_import_summary), onClick = callbacks.onImport) }
         row { ListRow(stringResource(R.string.settings_stats), summary = stringResource(R.string.settings_stats_summary), onClick = navigation.onOpenStats) }
@@ -302,7 +385,13 @@ private fun AboutGroup(navigation: SettingsNavigation) {
 }
 
 @Composable
-private fun SettingsDialogs(dialog: SettingsDialog?, state: SettingsUiState, callbacks: SettingsCallbacks, onDismiss: () -> Unit) {
+private fun SettingsDialogs(
+    dialog: SettingsDialog?,
+    state: SettingsUiState,
+    callbacks: SettingsCallbacks,
+    onDismiss: () -> Unit,
+    onDismissThen: (SettingsDialog) -> Unit,
+) {
     val resources = LocalResources.current
     fun <T> pick(action: (T) -> Unit): (T) -> Unit = { action(it); onDismiss() }
     when (dialog) {
@@ -357,6 +446,49 @@ private fun SettingsDialogs(dialog: SettingsDialog?, state: SettingsUiState, cal
             onDismiss = onDismiss,
             footer = stringResource(R.string.settings_voice_boost_footer),
         )
+        SettingsDialog.SKIP_INTRO -> RadioDialog(
+            title = stringResource(R.string.settings_skip_intro),
+            options = AutomationSettings.INTRO_OUTRO_STEPS,
+            selected = state.automation.skipIntroSeconds,
+            label = { introText(it, resources) },
+            onSelect = pick(callbacks.onSkipIntro),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_skip_intro_footer),
+        )
+        SettingsDialog.SKIP_OUTRO -> RadioDialog(
+            title = stringResource(R.string.settings_skip_outro),
+            options = AutomationSettings.INTRO_OUTRO_STEPS,
+            selected = state.automation.skipOutroSeconds,
+            label = { introText(it, resources) },
+            onSelect = pick(callbacks.onSkipOutro),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_skip_outro_footer),
+        )
+        SettingsDialog.AUTO_SLEEP_FROM -> RadioDialog(
+            title = stringResource(R.string.settings_auto_sleep_from),
+            options = SettingsViewModel.AUTO_SLEEP_FROM,
+            selected = state.automation.autoSleepFromMinute,
+            label = ::timeText,
+            onSelect = { callbacks.onAutoSleepFrom(it); onDismissThen(SettingsDialog.AUTO_SLEEP_UNTIL) },
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.AUTO_SLEEP_UNTIL -> RadioDialog(
+            title = stringResource(R.string.settings_auto_sleep_until),
+            options = SettingsViewModel.AUTO_SLEEP_UNTIL,
+            selected = state.automation.autoSleepUntilMinute,
+            label = ::timeText,
+            onSelect = pick(callbacks.onAutoSleepUntil),
+            onDismiss = onDismiss,
+        )
+        SettingsDialog.BACKUP_SCHEDULE -> RadioDialog(
+            title = stringResource(R.string.settings_auto_backup),
+            options = BackupSchedule.entries,
+            selected = state.automation.backupSchedule,
+            label = { resources.getString(it.labelRes) },
+            onSelect = pick(callbacks.onBackupSchedule),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_auto_backup_footer),
+        )
         SettingsDialog.SLEEP_DEFAULT -> RadioDialog(
             title = stringResource(R.string.settings_sleep_default),
             options = SleepSettings.PRESET_MINUTES,
@@ -367,6 +499,36 @@ private fun SettingsDialogs(dialog: SettingsDialog?, state: SettingsUiState, cal
         )
     }
 }
+
+@Composable
+private fun introLabel(seconds: Int): String = introText(seconds, LocalResources.current)
+
+private fun introText(seconds: Int, resources: android.content.res.Resources): String =
+    if (seconds == 0) resources.getString(R.string.settings_off) else resources.getQuantityString(R.plurals.settings_seconds, seconds, seconds)
+
+/** Minutes after midnight in the user's 12/24-hour style. */
+internal fun timeText(minute: Int): String =
+    java.time.LocalTime.of(minute / 60, minute % 60).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
+
+@Composable
+private fun timeLabel(minute: Int): String = timeText(minute)
+
+@Composable
+private fun backupFolderSummary(auto: AutomationSettings): String {
+    val folder = auto.backupFolderUri?.let { android.net.Uri.parse(it).lastPathSegment?.substringAfterLast(':')?.ifBlank { null } }
+        ?: return stringResource(R.string.settings_backup_folder_none)
+    if (auto.lastBackupAt == 0L) return stringResource(R.string.settings_backup_folder_never, folder)
+    val date = java.time.Instant.ofEpochMilli(auto.lastBackupAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+    return stringResource(R.string.settings_backup_folder_last, folder, date)
+}
+
+internal val BackupSchedule.labelRes: Int
+    get() = when (this) {
+        BackupSchedule.OFF -> R.string.settings_off
+        BackupSchedule.DAILY -> R.string.settings_backup_daily
+        BackupSchedule.WEEKLY -> R.string.settings_backup_weekly
+    }
 
 @Composable
 private fun speedLabel(speed: Float) = stringResource(R.string.settings_speed_value, formatSpeed(speed))
