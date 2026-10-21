@@ -92,6 +92,7 @@ fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Mo
             BookDetailEvent.PROGRESS_RESET -> snackbar.showSnackbar(resources.getString(R.string.book_progress_reset))
             BookDetailEvent.ADDED_TO_COLLECTION -> snackbar.showSnackbar(resources.getString(R.string.book_added_to_collection))
             BookDetailEvent.CHAPTERS_APPLIED -> snackbar.showSnackbar(resources.getString(R.string.book_suggest_applied))
+            BookDetailEvent.DETAILS_APPLIED -> snackbar.showSnackbar(resources.getString(R.string.book_lookup_applied))
         }
     }
     var dialog by rememberSaveable { mutableStateOf<BookDialog?>(null) }
@@ -112,8 +113,11 @@ fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Mo
             onAddToCollection = { dialog = if (collections.isEmpty()) BookDialog.NEW_COLLECTION else BookDialog.COLLECTION },
             onHide = { dialog = BookDialog.HIDE },
             onSuggestChapters = { dialog = BookDialog.SUGGEST_CHAPTERS },
+            onFindDetails = viewModel::findDetails,
         ),
     )
+    val lookup by viewModel.lookupState.collectAsStateWithLifecycle()
+    lookup?.let { LookupDialog(it, onPick = viewModel::applyDetails, onDismiss = viewModel::closeLookup) }
     BookDialogs(dialog, collections, viewModel, onDialog = { dialog = it })
 }
 
@@ -183,6 +187,7 @@ internal class BookDetailCallbacks(
     val onAddToCollection: () -> Unit = {},
     val onHide: () -> Unit = {},
     val onSuggestChapters: () -> Unit = {},
+    val onFindDetails: () -> Unit = {},
 )
 
 /** Cover, metadata, Play/Resume, description, chapter list and bookmarks. */
@@ -247,6 +252,7 @@ private fun BookActions(book: Book, callbacks: BookDetailCallbacks) {
             else item(R.string.book_menu_mark_finished, callbacks.onMarkFinished)
             item(R.string.book_menu_reset, callbacks.onResetProgress)
             item(R.string.book_menu_add_to_collection, callbacks.onAddToCollection)
+            item(R.string.book_menu_find_details, callbacks.onFindDetails)
             if (book.totalDurationMs >= SUGGEST_MIN_BOOK_MS) item(R.string.book_menu_suggest_chapters, callbacks.onSuggestChapters)
             item(R.string.book_menu_hide, callbacks.onHide)
         }

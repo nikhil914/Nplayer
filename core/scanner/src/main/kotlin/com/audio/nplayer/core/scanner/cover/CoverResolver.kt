@@ -38,6 +38,9 @@ class CoverResolver @Inject constructor(@ApplicationContext private val context:
         saveEmbedded("user:$bookKey", bytes)
     }.getOrNull()
 
+    /** Saves a cover downloaded from a home server or Open Library. Off the main thread. */
+    fun saveDownloaded(bookKey: String, bytes: ByteArray): String? = runCatching { saveEmbedded("dl:$bookKey", bytes) }.getOrNull()
+
     /** Deletes cached covers no book references any more. */
     fun deleteUnreferenced(referenced: Set<String>) {
         coversDir.listFiles()?.forEach { f ->

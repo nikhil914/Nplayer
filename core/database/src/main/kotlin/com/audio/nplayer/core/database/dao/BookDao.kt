@@ -36,6 +36,22 @@ interface BookDao {
     @Query("SELECT * FROM book WHERE last_played_at IS NOT NULL AND is_missing = 0 ORDER BY last_played_at DESC LIMIT 1")
     suspend fun getLastPlayed(): BookEntity?
 
+    /** Online lookup: fills in what the user picked; null keeps the current value. */
+    @Query(
+        """
+        UPDATE book SET cover_uri = COALESCE(:coverUri, cover_uri), description = COALESCE(:description, description),
+            year = COALESCE(:year, year), genre = COALESCE(:genre, genre), user_edited_fields = user_edited_fields | :editedMask
+        WHERE id = :id
+        """,
+    )
+    suspend fun applyLookup(id: Long, coverUri: String?, description: String?, year: Int?, genre: String?, editedMask: Int)
+
+    @Query("UPDATE book SET remote_version = :version WHERE id = :id")
+    suspend fun setVersion(id: Long, version: String?)
+
+    @Query("UPDATE book SET last_played_at = :at WHERE id = :id AND (last_played_at IS NULL OR last_played_at < :at)")
+    suspend fun setLastPlayedIfOlder(id: Long, at: Long)
+
     /** The next book of the same series by series index (finished books are skipped). */
     @Query(
         """

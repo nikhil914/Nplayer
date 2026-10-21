@@ -16,4 +16,14 @@ data class LibraryRoot(
     }
 }
 
-enum class LibraryRootType { SAF_TREE, MEDIASTORE }
+enum class LibraryRootType {
+    SAF_TREE,
+    MEDIASTORE,
+    /** Books streamed from a Jellyfin server (M13). */
+    JELLYFIN,
+    /** Books streamed from an Audiobookshelf server (M13). */
+    AUDIOBOOKSHELF,
+    ;
+
+    val isRemote: Boolean get() = this == JELLYFIN || this == AUDIOBOOKSHELF
+}

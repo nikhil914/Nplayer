@@ -538,5 +538,6 @@ internal val PlaybackProblem.messageRes: Int
         PlaybackProblem.FILE_MISSING -> R.string.player_problem_missing
         PlaybackProblem.NO_ACCESS -> R.string.player_problem_access
         PlaybackProblem.UNSUPPORTED -> R.string.player_problem_unsupported
+        PlaybackProblem.NETWORK -> R.string.player_problem_network
         PlaybackProblem.OTHER -> R.string.player_problem_other
     }

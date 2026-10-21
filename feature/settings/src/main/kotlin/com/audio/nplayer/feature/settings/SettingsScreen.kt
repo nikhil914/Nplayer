@@ -114,6 +114,7 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
         state = state,
         snackbar = snackbar,
         navigation = navigation,
+        servers = { com.audio.nplayer.feature.settings.servers.ServersGroup() },
         callbacks = SettingsCallbacks(
             onRescan = viewModel::rescan,
             onRescanOnStart = viewModel::setRescanOnStart,
@@ -196,6 +197,8 @@ internal fun SettingsScreen(
     navigation: SettingsNavigation,
     callbacks: SettingsCallbacks,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    /** Home servers group; supplied by the route (it has its own ViewModel). */
+    servers: @Composable () -> Unit = {},
 ) {
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val open = { d: SettingsDialog -> dialog = d }
@@ -211,6 +214,7 @@ internal fun SettingsScreen(
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 24.dp),
         ) {
             item("library") { LibraryGroup(state, navigation, callbacks) }
+            item("servers") { servers() }
             item("playback") { PlaybackGroup(state, callbacks, open) }
             item("sound") { SoundGroup(state, callbacks, open) }
             item("sleep") { SleepGroup(state, callbacks, open) }

@@ -18,7 +18,10 @@ import kotlin.coroutines.coroutineContext
  * Decodes an audio file to mono 16-bit PCM with the platform codecs (no extra library).
  * Used for offline analysis: chapter suggestions (silences) and transcription.
  */
-class PcmDecoder @Inject constructor(@ApplicationContext private val context: Context) {
+class PcmDecoder @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val auth: com.audio.nplayer.core.model.StreamAuth,
+) {
 
     /**
      * Decodes [uri] from [startMs]. [onChunk] receives mono samples at [Format.sampleRate] and the
@@ -29,7 +32,7 @@ class PcmDecoder @Inject constructor(@ApplicationContext private val context: Co
             val extractor = MediaExtractor()
             var codec: MediaCodec? = null
             try {
-                extractor.setDataSource(context, uri.toUri(), null)
+                extractor.setDataSource(context, uri.toUri(), auth.headersFor(uri).takeIf { it.isNotEmpty() })
                 val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).mime()?.startsWith("audio/") == true }
                     ?: error("No audio track in $uri")
                 extractor.selectTrack(track)

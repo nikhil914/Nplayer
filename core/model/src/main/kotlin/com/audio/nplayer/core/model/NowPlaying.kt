@@ -30,6 +30,8 @@ enum class PlaybackProblem {
     NO_ACCESS,
     /** The file is damaged or in a format the device can't decode. */
     UNSUPPORTED,
+    /** A streamed book's server can't be reached. */
+    NETWORK,
     OTHER,
 }
 

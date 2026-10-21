@@ -32,6 +32,19 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate3To4AddsRemoteServers() {
+        helper.createDatabase(TEST_DB, 3).use { db ->
+            db.execSQL("INSERT INTO library_root (id, uri, display_name, type, added_at) VALUES (1, 'u', 'n', 'SAF_TREE', 0)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 4, true, Migrations.MIGRATION_3_4).use { db ->
+            db.query("SELECT COUNT(*) FROM library_root").use { c ->
+                c.moveToFirst()
+                assertEquals(1, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate2To3AddsTranscripts() {
         helper.createDatabase(TEST_DB, 2).use { db ->
             db.execSQL("INSERT INTO library_root (id, uri, display_name, type, added_at) VALUES (1, 'u', 'n', 'SAF_TREE', 0)")
@@ -71,6 +84,6 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test.db"
-        const val LATEST_VERSION = 3
+        const val LATEST_VERSION = 4
     }
 }

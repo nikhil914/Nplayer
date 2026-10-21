@@ -103,4 +103,5 @@
     <string name="text_language_unsupported">Offline speech recognition on this phone doesn\'t support %1$s.</string>
     <string name="text_needs_language_pack">Download the offline speech pack for %1$s. Your phone downloads it; Chapter stays offline.</string>
     <string name="text_download_pack">Download</string>
+    <string name="player_problem_network">Can\'t reach your server. Check the connection and try again.</string>
 </resources>
