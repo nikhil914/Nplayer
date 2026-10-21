@@ -199,6 +199,7 @@ class PlaybackService : MediaLibraryService() {
                 delay(TICK_MS)
                 if (!player.isPlaying) continue
                 sleepTimer.tick() // before the repeat-chapter loop, so "end of chapter" still wins
+                effects.silenceSkippedMs() // keep the skipped-silence total ahead of Media3's resets
                 player.enforceRepeatChapter()
                 if (++ticks % TICKS_PER_SECOND != 0) continue
                 player.notifyChapterChange()

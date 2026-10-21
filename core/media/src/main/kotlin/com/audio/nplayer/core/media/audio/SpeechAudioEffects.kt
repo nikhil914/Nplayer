@@ -18,11 +18,15 @@ class SpeechAudioEffects {
     val voice = VoiceProcessor()
     private val chain = DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(voice), SilenceSkippingAudioProcessor(), SonicAudioProcessor())
 
-    /** Total audio removed by "Skip silence" since the player was created, in ms of media time. */
-    fun silenceSkippedMs(): Long {
-        val rate = voice.sampleRate
-        return if (rate > 0) chain.skippedOutputFrameCount * 1_000L / rate else 0
-    }
+    private val counter = SkippedSilenceCounter()
+
+    /**
+     * Total audio removed by "Skip silence" since the player was created, in ms of media time.
+     * Media3 zeroes its own counter on every flush (each new file, each seek), so the service
+     * calls this on its 200 ms tick and the running total survives those resets.
+     */
+    @Synchronized
+    fun silenceSkippedMs(): Long = counter.update(chain.skippedOutputFrameCount, voice.sampleRate)
 
     fun renderersFactory(context: Context): DefaultRenderersFactory = object : DefaultRenderersFactory(context) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
