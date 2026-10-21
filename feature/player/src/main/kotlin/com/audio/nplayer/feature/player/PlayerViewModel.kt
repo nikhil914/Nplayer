@@ -15,6 +15,8 @@ import com.audio.nplayer.core.model.NowPlaying
 import com.audio.nplayer.core.model.SeekJump
 import com.audio.nplayer.core.model.SpeedScope
 import com.audio.nplayer.core.model.indexAtGlobal
+import com.audio.nplayer.core.transcript.Transcripts
+import kotlinx.coroutines.flow.MutableStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +62,7 @@ class PlayerViewModel @Inject constructor(
     private val connection: PlayerConnection,
     private val repository: LibraryRepository,
     private val settings: SettingsRepository,
+    private val transcripts: Transcripts,
 ) : ViewModel() {
 
     private val bookId: Flow<Long?> = connection.nowPlaying.map { it?.bookId }.distinctUntilChanged()
@@ -105,6 +108,39 @@ class PlayerViewModel @Inject constructor(
     )
 
     val seekJumps: Flow<SeekJump> = connection.seekJumps
+
+    // "Text" in Now Playing: the on-device transcript of the current book, kept ahead of playback
+    // only while it's on screen.
+    private val showText = MutableStateFlow(false)
+    private val textRetry = MutableStateFlow(0)
+
+    val transcript: StateFlow<TranscriptUi> = combine(showText, bookId, textRetry) { show, id, _ -> show to id }
+        .flatMapLatest { (show, id) ->
+            if (!show || id == null) {
+                flowOf(TranscriptUi(visible = show))
+            } else {
+                combine(
+                    transcripts.lines(id),
+                    transcripts.follow(id) { connection.nowPlaying.value?.globalPositionMs ?: 0 },
+                ) { lines, status -> TranscriptUi(visible = true, status = status, lines = lines) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptUi())
+
+    fun setTextVisible(visible: Boolean) {
+        showText.value = visible
+    }
+
+    fun retryText() {
+        textRetry.value++
+    }
+
+    fun downloadTextLanguage(language: String) {
+        viewModelScope.launch {
+            transcripts.downloadLanguage(language)
+            retryText()
+        }
+    }
 
     fun playPause() = connection.playPause()
     fun skipBack() = connection.skipBack()

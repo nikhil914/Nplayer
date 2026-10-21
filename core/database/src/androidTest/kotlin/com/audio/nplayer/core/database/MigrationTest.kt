@@ -32,6 +32,19 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate2To3AddsTranscripts() {
+        helper.createDatabase(TEST_DB, 2).use { db ->
+            db.execSQL("INSERT INTO library_root (id, uri, display_name, type, added_at) VALUES (1, 'u', 'n', 'SAF_TREE', 0)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 3, true, Migrations.MIGRATION_2_3).use { db ->
+            db.query("SELECT COUNT(*) FROM transcript_segment").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
     fun migrate1To2KeepsListeningSessions() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             db.execSQL("INSERT INTO library_root (id, uri, display_name, type, added_at) VALUES (1, 'u', 'n', 'SAF_TREE', 0)")
@@ -58,6 +71,6 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test.db"
-        const val LATEST_VERSION = 2
+        const val LATEST_VERSION = 3
     }
 }

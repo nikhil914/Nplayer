@@ -89,4 +89,18 @@
     <string name="car_exit">Exit car mode</string>
     <string name="car_bookmark">Add bookmark</string>
     <string name="car_time">%1$s / %2$s</string>
+
+    <!-- Text (on-device transcript) -->
+    <string name="player_show_text">Show text</string>
+    <string name="text_checking">Checking offline speech recognition…</string>
+    <string name="text_working">Turning the speech into text. It stays a few minutes ahead of you and is kept for next time.</string>
+    <string name="text_failed">Couldn\'t turn this part into text.</string>
+    <string name="text_try_again">Try again</string>
+    <string name="text_needs_permission">Your phone\'s speech recogniser needs microphone access. Chapter never records you: it gives the recogniser the book\'s audio.</string>
+    <string name="text_allow">Allow</string>
+    <string name="text_needs_android_13">Text needs Android 13 or newer.</string>
+    <string name="text_no_recognizer">This phone has no offline speech recognition.</string>
+    <string name="text_language_unsupported">Offline speech recognition on this phone doesn\'t support %1$s.</string>
+    <string name="text_needs_language_pack">Download the offline speech pack for %1$s. Your phone downloads it; Chapter stays offline.</string>
+    <string name="text_download_pack">Download</string>
 </resources>
