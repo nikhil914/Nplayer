@@ -86,3 +86,17 @@ class VoiceProcessorTest {
         assertEquals(-VoiceProcessor.limit(2f), VoiceProcessor.limit(-2f), 0f)
     }
 }
+
+class SkippedSilenceCounterTest {
+    @Test
+    fun `total keeps growing across counter resets and sample rates`() {
+        val c = com.audio.nplayer.core.media.audio.SkippedSilenceCounter()
+        assertEquals(0L, c.update(0, 16_000))
+        assertEquals(1_000L, c.update(16_000, 16_000)) // 1 s skipped
+        assertEquals(1_500L, c.update(24_000, 16_000))
+        assertEquals(1_600L, c.update(4_410, 44_100)) // reset (new file at 44.1 kHz), 0.1 s
+        assertEquals(2_600L, c.update(48_510, 44_100)) // then 1 s more
+        assertEquals(2_600L, c.update(48_510, 44_100)) // nothing new
+        assertEquals(2_600L, c.update(0, 0)) // flushed, rate unknown yet
+    }
+}
