@@ -102,6 +102,7 @@ internal class FakeSettings : SettingsRepository {
     override suspend fun setSkipSilence(enabled: Boolean) = Unit
     override suspend fun setVoiceBoost(db: Int) = Unit
     override suspend fun setMonoAudio(enabled: Boolean) = Unit
+    override suspend fun setEqualizer(preset: com.audio.nplayer.core.model.EqualizerPreset) = Unit
     override val rescanOnStart = MutableStateFlow(true)
     override suspend fun setRescanOnStart(enabled: Boolean) { rescanOnStart.value = enabled }
     override suspend fun setAutoRewind(mode: com.audio.nplayer.core.model.AutoRewindMode, fixedMs: Long) = Unit

@@ -2,6 +2,9 @@ package com.audio.nplayer.core.model
 
 enum class AutoRewindMode { SMART, FIXED, OFF }
 
+/** Equalizer presets for speech (platform equalizer on the playback session). */
+enum class EqualizerPreset { OFF, VOICE_CLARITY, BASS_CUT, CAR, LESS_HISS }
+
 /** Playback preferences (Settings → Playback). */
 data class PlaybackSettings(
     val defaultSpeed: Float = 1.0f,
@@ -17,6 +20,7 @@ data class PlaybackSettings(
     val voiceBoostDb: Int = 0,
     /** Both ears get the same signal. */
     val monoAudio: Boolean = false,
+    val equalizer: EqualizerPreset = EqualizerPreset.OFF,
 ) {
     companion object {
         val VOICE_BOOST_STEPS = listOf(0, 3, 6, 9)

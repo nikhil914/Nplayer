@@ -37,6 +37,7 @@ interface SettingsRepository {
     suspend fun setSkipSilence(enabled: Boolean)
     suspend fun setVoiceBoost(db: Int)
     suspend fun setMonoAudio(enabled: Boolean)
+    suspend fun setEqualizer(preset: com.audio.nplayer.core.model.EqualizerPreset)
     suspend fun setLibraryTabs(tabs: List<LibraryTab>)
     suspend fun setRescanOnStart(enabled: Boolean)
     suspend fun setLibraryPrefs(prefs: LibraryPrefs)

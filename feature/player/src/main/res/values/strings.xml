@@ -83,4 +83,10 @@
     <string name="player_try_again">Try again</string>
     <string name="player_skip_silence">Skip silence</string>
     <string name="player_voice_boost">Voice boost</string>
+
+    <!-- M12: car mode -->
+    <string name="player_car_mode">Car mode</string>
+    <string name="car_exit">Exit car mode</string>
+    <string name="car_bookmark">Add bookmark</string>
+    <string name="car_time">%1$s / %2$s</string>
 </resources>

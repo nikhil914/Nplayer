@@ -41,4 +41,23 @@
     <string name="edit_field_narrator">Narrator</string>
     <string name="edit_field_series">Series</string>
     <string name="edit_field_series_index">Number in series</string>
+
+    <!-- M12: chapter suggestions -->
+    <string name="book_menu_suggest_chapters">Suggest chapters</string>
+    <string name="book_suggest_title">Suggest chapters</string>
+    <string name="book_suggest_body">Chapter finds the long pauses narrators leave between chapters and suggests chapter marks there. Everything happens on this phone and can take a few minutes for a long book. You review the result before anything changes.</string>
+    <string name="book_suggest_start">Find chapters</string>
+    <string name="book_suggest_running">Listening for pauses… %1$d%%</string>
+    <string name="book_suggest_running_hint">You can close this; it keeps going in the background.</string>
+    <string name="book_suggest_hide">Hide</string>
+    <string name="book_suggest_cancel">Cancel</string>
+    <plurals name="book_suggest_found">
+        <item quantity="one">Found %1$d chapter</item>
+        <item quantity="other">Found %1$d chapters</item>
+    </plurals>
+    <string name="book_suggest_chapter_name">Chapter %1$d</string>
+    <string name="book_suggest_apply">Use these chapters</string>
+    <string name="book_suggest_discard">Discard</string>
+    <string name="book_suggest_failed">This book\'s audio couldn\'t be read. Try again, or check that its files still play.</string>
+    <string name="book_suggest_applied">Chapters updated</string>
 </resources>

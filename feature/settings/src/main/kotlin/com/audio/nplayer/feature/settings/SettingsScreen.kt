@@ -37,6 +37,7 @@ import com.audio.nplayer.core.designsystem.component.SwitchRow
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.core.model.AutomationSettings
 import com.audio.nplayer.core.model.BackupSchedule
+import com.audio.nplayer.core.model.EqualizerPreset
 import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.ThemeMode
 
@@ -65,6 +66,7 @@ internal class SettingsCallbacks(
     val onSkipSilence: (Boolean) -> Unit = {},
     val onVoiceBoost: (Int) -> Unit = {},
     val onMonoAudio: (Boolean) -> Unit = {},
+    val onEqualizer: (EqualizerPreset) -> Unit = {},
     val onSleepDefault: (Int) -> Unit = {},
     val onSleepFade: (Boolean) -> Unit = {},
     val onSleepShake: (Boolean) -> Unit = {},
@@ -126,6 +128,7 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onSkipSilence = viewModel::setSkipSilence,
             onVoiceBoost = viewModel::setVoiceBoost,
             onMonoAudio = viewModel::setMonoAudio,
+            onEqualizer = viewModel::setEqualizer,
             onSleepDefault = viewModel::setSleepDefault,
             onSleepFade = viewModel::setSleepFade,
             onSleepShake = viewModel::setSleepShake,
@@ -184,7 +187,7 @@ private fun BackupEvent.message(resources: android.content.res.Resources): Strin
 
 internal enum class SettingsDialog {
     THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT, VOICE_BOOST,
-    SKIP_INTRO, SKIP_OUTRO, AUTO_SLEEP_FROM, AUTO_SLEEP_UNTIL, BACKUP_SCHEDULE,
+    EQUALIZER, SKIP_INTRO, SKIP_OUTRO, AUTO_SLEEP_FROM, AUTO_SLEEP_UNTIL, BACKUP_SCHEDULE,
 }
 
 @Composable
@@ -281,6 +284,14 @@ private fun SoundGroup(state: SettingsUiState, callbacks: SettingsCallbacks, ope
             )
         }
         row { SwitchRow(stringResource(R.string.settings_mono), playback.monoAudio, callbacks.onMonoAudio, summary = stringResource(R.string.settings_mono_summary)) }
+        row {
+            ListRow(
+                stringResource(R.string.settings_equalizer),
+                summary = stringResource(playback.equalizer.labelRes),
+                summaryIsValue = true,
+                onClick = { open(SettingsDialog.EQUALIZER) },
+            )
+        }
     }
 }
 
@@ -446,6 +457,15 @@ private fun SettingsDialogs(
             onDismiss = onDismiss,
             footer = stringResource(R.string.settings_voice_boost_footer),
         )
+        SettingsDialog.EQUALIZER -> RadioDialog(
+            title = stringResource(R.string.settings_equalizer),
+            options = EqualizerPreset.entries,
+            selected = state.playback.equalizer,
+            label = { resources.getString(it.labelRes) },
+            onSelect = pick(callbacks.onEqualizer),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_equalizer_footer),
+        )
         SettingsDialog.SKIP_INTRO -> RadioDialog(
             title = stringResource(R.string.settings_skip_intro),
             options = AutomationSettings.INTRO_OUTRO_STEPS,
@@ -522,6 +542,15 @@ private fun backupFolderSummary(auto: AutomationSettings): String {
         .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
     return stringResource(R.string.settings_backup_folder_last, folder, date)
 }
+
+internal val EqualizerPreset.labelRes: Int
+    get() = when (this) {
+        EqualizerPreset.OFF -> R.string.settings_off
+        EqualizerPreset.VOICE_CLARITY -> R.string.settings_eq_voice
+        EqualizerPreset.BASS_CUT -> R.string.settings_eq_bass_cut
+        EqualizerPreset.CAR -> R.string.settings_eq_car
+        EqualizerPreset.LESS_HISS -> R.string.settings_eq_less_hiss
+    }
 
 internal val BackupSchedule.labelRes: Int
     get() = when (this) {

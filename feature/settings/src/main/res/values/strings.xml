@@ -163,4 +163,12 @@
     <string name="settings_backup_folder_none">Choose a folder</string>
     <string name="settings_backup_folder_never">%1$s · no backup yet</string>
     <string name="settings_backup_folder_last">%1$s · last backup %2$s</string>
+
+    <!-- M12: equalizer -->
+    <string name="settings_equalizer">Equalizer</string>
+    <string name="settings_equalizer_footer">Uses your phone\'s equalizer. A few phones don\'t offer one; then this has no effect.</string>
+    <string name="settings_eq_voice">Voice clarity</string>
+    <string name="settings_eq_bass_cut">Less bass</string>
+    <string name="settings_eq_car">Car</string>
+    <string name="settings_eq_less_hiss">Less hiss</string>
 </resources>

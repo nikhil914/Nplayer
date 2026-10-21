@@ -11,6 +11,8 @@ import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.CollectionSummary
 import com.audio.nplayer.core.model.indexAtGlobal
+import com.audio.nplayer.core.scanner.audio.ChapterSuggestions
+import com.audio.nplayer.core.scanner.audio.SuggestState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -40,7 +42,7 @@ sealed interface BookDetailUiState {
 }
 
 /** One-shot outcomes the screen reacts to. */
-enum class BookDetailEvent { HIDDEN, PROGRESS_RESET, ADDED_TO_COLLECTION }
+enum class BookDetailEvent { HIDDEN, PROGRESS_RESET, ADDED_TO_COLLECTION, CHAPTERS_APPLIED }
 
 /**
  * Assisted by book id so the same ViewModel serves the full-screen route and the
@@ -52,6 +54,7 @@ class BookDetailViewModel @AssistedInject constructor(
     repository: LibraryRepository,
     private val actions: LibraryActions,
     private val player: PlayerConnection,
+    private val suggestions: ChapterSuggestions,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -129,6 +132,19 @@ class BookDetailViewModel @AssistedInject constructor(
     fun createCollection(name: String) = launch {
         actions.createCollection(name, listOf(bookId))
         _events.value = BookDetailEvent.ADDED_TO_COLLECTION
+    }
+
+    /** Chapter suggestions from long pauses (runs in WorkManager, survives leaving the screen). */
+    val suggestState: StateFlow<SuggestState> =
+        suggestions.state(bookId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SuggestState.Idle)
+
+    fun suggestChapters() = suggestions.start(bookId)
+
+    fun discardSuggestions() = suggestions.cancel(bookId)
+
+    fun applySuggestions(startsMs: List<Long>, title: (Int) -> String) = launch {
+        suggestions.apply(bookId, startsMs, title)
+        _events.value = BookDetailEvent.CHAPTERS_APPLIED
     }
 
     private fun launch(block: suspend () -> Unit) {

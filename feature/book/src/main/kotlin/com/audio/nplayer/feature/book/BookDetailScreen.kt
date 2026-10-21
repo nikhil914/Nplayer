@@ -91,6 +91,7 @@ fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Mo
             BookDetailEvent.HIDDEN -> navigation.onClose()
             BookDetailEvent.PROGRESS_RESET -> snackbar.showSnackbar(resources.getString(R.string.book_progress_reset))
             BookDetailEvent.ADDED_TO_COLLECTION -> snackbar.showSnackbar(resources.getString(R.string.book_added_to_collection))
+            BookDetailEvent.CHAPTERS_APPLIED -> snackbar.showSnackbar(resources.getString(R.string.book_suggest_applied))
         }
     }
     var dialog by rememberSaveable { mutableStateOf<BookDialog?>(null) }
@@ -110,18 +111,33 @@ fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Mo
             onResetProgress = { dialog = BookDialog.RESET },
             onAddToCollection = { dialog = if (collections.isEmpty()) BookDialog.NEW_COLLECTION else BookDialog.COLLECTION },
             onHide = { dialog = BookDialog.HIDE },
+            onSuggestChapters = { dialog = BookDialog.SUGGEST_CHAPTERS },
         ),
     )
     BookDialogs(dialog, collections, viewModel, onDialog = { dialog = it })
 }
 
-internal enum class BookDialog { RESET, HIDE, COLLECTION, NEW_COLLECTION }
+internal enum class BookDialog { RESET, HIDE, COLLECTION, NEW_COLLECTION, SUGGEST_CHAPTERS }
 
 @Composable
 private fun BookDialogs(dialog: BookDialog?, collections: List<CollectionSummary>, viewModel: BookDetailViewModel, onDialog: (BookDialog?) -> Unit) {
     val dismiss = { onDialog(null) }
     when (dialog) {
         null -> Unit
+        BookDialog.SUGGEST_CHAPTERS -> {
+            val suggest by viewModel.suggestState.collectAsStateWithLifecycle()
+            val chapterName = stringResource(R.string.book_suggest_chapter_name)
+            SuggestChaptersDialog(
+                state = suggest,
+                onStart = viewModel::suggestChapters,
+                onApply = { starts ->
+                    viewModel.applySuggestions(starts) { n -> String.format(chapterName, n) }
+                    dismiss()
+                },
+                onCancel = { viewModel.discardSuggestions(); dismiss() },
+                onDismiss = dismiss,
+            )
+        }
         BookDialog.RESET -> ConfirmDialog(
             title = stringResource(R.string.book_reset_title),
             body = stringResource(R.string.book_reset_body),
@@ -166,6 +182,7 @@ internal class BookDetailCallbacks(
     val onResetProgress: () -> Unit = {},
     val onAddToCollection: () -> Unit = {},
     val onHide: () -> Unit = {},
+    val onSuggestChapters: () -> Unit = {},
 )
 
 /** Cover, metadata, Play/Resume, description, chapter list and bookmarks. */
@@ -230,10 +247,14 @@ private fun BookActions(book: Book, callbacks: BookDetailCallbacks) {
             else item(R.string.book_menu_mark_finished, callbacks.onMarkFinished)
             item(R.string.book_menu_reset, callbacks.onResetProgress)
             item(R.string.book_menu_add_to_collection, callbacks.onAddToCollection)
+            if (book.totalDurationMs >= SUGGEST_MIN_BOOK_MS) item(R.string.book_menu_suggest_chapters, callbacks.onSuggestChapters)
             item(R.string.book_menu_hide, callbacks.onHide)
         }
     }
 }
+
+/** Chapter suggestions are offered for books of at least 20 minutes. */
+private const val SUGGEST_MIN_BOOK_MS = 20 * 60_000L
 
 /** Series, genre, year and the (expandable) description. */
 @Composable
