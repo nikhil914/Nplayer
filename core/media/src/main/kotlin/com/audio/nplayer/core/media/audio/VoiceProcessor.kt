@@ -36,6 +36,9 @@ class VoiceProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // The pipeline also calls us with the shared EMPTY_BUFFER, which is also our initial
+        // output buffer: touching it would corrupt it (and "put" into itself throws).
+        if (!inputBuffer.hasRemaining()) return
         val channels = inputAudioFormat.channelCount
         val bytes = inputBuffer.remaining()
         val output = replaceOutputBuffer(bytes)
