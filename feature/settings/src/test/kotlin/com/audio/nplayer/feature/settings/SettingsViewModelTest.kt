@@ -152,6 +152,9 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setAutoRewind(mode: AutoRewindMode, fixedMs: Long) = playback.update { it.copy(autoRewindMode = mode, fixedRewindMs = fixedMs) }
     override suspend fun setSleepSettings(settings: SleepSettings) { sleep.value = settings }
     override suspend fun setAllowExternalStart(allowed: Boolean) = playback.update { it.copy(allowExternalStart = allowed) }
+    override suspend fun setSkipSilence(enabled: Boolean) = playback.update { it.copy(skipSilence = enabled) }
+    override suspend fun setVoiceBoost(db: Int) = playback.update { it.copy(voiceBoostDb = db) }
+    override suspend fun setMonoAudio(enabled: Boolean) = playback.update { it.copy(monoAudio = enabled) }
     override suspend fun setLibraryTabs(tabs: List<LibraryTab>) { this.tabs.value = tabs }
     val rescan = MutableStateFlow(true)
     override val rescanOnStart: Flow<Boolean> = rescan

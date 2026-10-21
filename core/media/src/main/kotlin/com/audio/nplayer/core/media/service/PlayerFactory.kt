@@ -6,6 +6,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.audio.nplayer.core.media.audio.SpeechAudioEffects
 
 /** Player configured for spoken word. */
 object PlayerFactory {
@@ -15,7 +16,7 @@ object PlayerFactory {
     const val SKIP_MS = 30_000L
 
     @OptIn(UnstableApi::class)
-    fun create(context: Context): ExoPlayer = ExoPlayer.Builder(context)
+    fun create(context: Context, effects: SpeechAudioEffects = SpeechAudioEffects()): ExoPlayer = ExoPlayer.Builder(context, effects.renderersFactory(context))
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

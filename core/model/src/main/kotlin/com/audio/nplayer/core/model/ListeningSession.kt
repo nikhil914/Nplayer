@@ -7,4 +7,5 @@ data class ListeningSession(
     val startedAt: Long,
     val endedAt: Long,
     val listenedMs: Long,
+    val silenceSkippedMs: Long = 0,
 )

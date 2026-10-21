@@ -118,6 +118,8 @@ fun PlayerHost(
             onRestart = { viewModel.restart() },
             onRepeatChapter = viewModel::setRepeatChapter,
             onOpenBook = { id -> expanded = false; onOpenBook(id) },
+            onSkipSilence = viewModel::setSkipSilence,
+            onVoiceBoost = viewModel::setVoiceBoost,
             sleep = SleepTimerActions(
                 onMinutes = viewModel::setSleepTimer,
                 onEndOfChapter = viewModel::setSleepTimerEndOfChapter,

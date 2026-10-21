@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -98,6 +100,8 @@ internal class NowPlayingActions(
     val onRepeatChapter: (Boolean) -> Unit = {},
     val onOpenBook: (Long) -> Unit = {},
     val sleep: SleepTimerActions = SleepTimerActions(),
+    val onSkipSilence: (Boolean) -> Unit = {},
+    val onVoiceBoost: (Boolean) -> Unit = {},
 )
 
 /** Light-on-tint colours used everywhere on Now Playing (independent of light/dark theme). */
@@ -253,6 +257,8 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
                     trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
                     onClick = { menu = false; actions.onRepeatChapter(!repeat) },
                 )
+                CheckItem(stringResource(R.string.player_skip_silence), state.skipSilence) { menu = false; actions.onSkipSilence(!state.skipSilence) }
+                CheckItem(stringResource(R.string.player_voice_boost), state.voiceBoostDb > 0) { menu = false; actions.onVoiceBoost(state.voiceBoostDb == 0) }
                 state.nowPlaying?.bookId?.let { id ->
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.player_go_to_book), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
@@ -432,6 +438,16 @@ private fun SecondaryRow(
         }
         TransportButton(ChapterIcons.QueueMusic, stringResource(R.string.cd_chapters), onChapters)
     }
+}
+
+@Composable
+private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+        trailingIcon = { if (checked) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
+        onClick = onClick,
+        modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
+    )
 }
 
 /** Timer icon when off; the remaining time (or "End of chapter") in a chip when running. */

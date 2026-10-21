@@ -35,6 +35,8 @@ class SettingsScreenTest {
                     onAutoRewind = { calls += "rewind:$it" },
                     onSleepDefault = { calls += "sleep:$it" },
                     onSleepShake = { calls += "shake:$it" },
+                    onSkipSilence = { calls += "silence:$it" },
+                    onVoiceBoost = { calls += "boost:$it" },
                 ),
             )
         }
@@ -57,6 +59,15 @@ class SettingsScreenTest {
         rule.onNodeWithText("45 minutes").performClick()
         scrollTo("Shake to extend").assertIsOn().performClick()
         assertEquals(listOf("sleep:45", "shake:false"), calls)
+    }
+
+    @Test
+    fun soundSettings() {
+        show()
+        scrollTo("Skip silence").assertIsOff().performClick()
+        scrollTo("Voice boost").performClick()
+        rule.onNodeWithText("+6 dB").performClick()
+        assertEquals(listOf("silence:true", "boost:6"), calls)
     }
 
     @Test

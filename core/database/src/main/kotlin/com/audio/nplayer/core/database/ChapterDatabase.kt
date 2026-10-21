@@ -10,6 +10,7 @@ import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.CollectionDao
 import com.audio.nplayer.core.database.dao.LibraryBrowseDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
+import com.audio.nplayer.core.database.dao.ListeningSessionDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.entity.BookEntity
 import com.audio.nplayer.core.database.entity.BookFileEntity
@@ -23,11 +24,11 @@ import com.audio.nplayer.core.database.entity.PlaybackPositionEntity
 import com.audio.nplayer.core.database.entity.SeekHistoryEntity
 
 /**
- * Schema v1. Every later change bumps the version, adds a Migration in [Migrations] and a
+ * Schema v2 (v2: listening_session.silence_skipped_ms). Every later change bumps the version, adds a Migration in [Migrations] and a
  * MigrationTestHelper test against the exported JSON in core/database/schemas.
  */
 @Database(
-    version = 1,
+    version = 2,
     exportSchema = true,
     entities = [
         LibraryRootEntity::class,
@@ -52,9 +53,17 @@ abstract class ChapterDatabase : RoomDatabase() {
     abstract fun seekHistoryDao(): SeekHistoryDao
     abstract fun collectionDao(): CollectionDao
     abstract fun libraryBrowseDao(): LibraryBrowseDao
+    abstract fun listeningSessionDao(): ListeningSessionDao
 }
 
-/** All migrations, in order. Empty at v1. */
+/** All migrations, in order. */
 object Migrations {
-    val ALL: Array<androidx.room.migration.Migration> = emptyArray()
+    /** v2: time cut by "Skip silence", recorded per listening session. */
+    val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE listening_session ADD COLUMN silence_skipped_ms INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2)
 }

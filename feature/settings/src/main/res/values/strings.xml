@@ -112,4 +112,30 @@
     <string name="settings_rescan_on_start">Rescan when the app opens</string>
     <string name="settings_rescan_on_start_summary">Picks up new and changed books automatically; only changed files are read</string>
     <string name="licences_footer">Full licence texts: apache.org/licenses/LICENSE-2.0 and openfontlicense.org. Chapter has no ads, analytics or network access.</string>
+    <string name="settings_stats_summary">Time listened, streaks and favourite books</string>
+    <string name="stats_empty_title">No listening yet</string>
+    <string name="stats_empty_body">Stats appear here after you listen for a few minutes.</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_last_7_days">Last 7 days</string>
+    <string name="stats_streak">Streak</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stats_last_14_days">Last 14 days</string>
+    <string name="stats_chart_description">Listening over the last 14 days. Today: %1$s. Best day: %2$s, %3$s.</string>
+    <string name="stats_most_listened">Most listened</string>
+    <string name="stats_removed_book">Removed book</string>
+    <string name="stats_all_time">All time: %1$s</string>
+    <string name="stats_silence_saved">Skip silence saved %1$s</string>
+    <string name="stats_zero">0m</string>
+    <string name="settings_section_sound">Sound</string>
+    <string name="settings_skip_silence">Skip silence</string>
+    <string name="settings_skip_silence_summary">Cut long pauses in the narration. Time saved shows in Listening stats</string>
+    <string name="settings_voice_boost">Voice boost</string>
+    <string name="settings_voice_boost_off">Off</string>
+    <string name="settings_voice_boost_db">+%1$d dB</string>
+    <string name="settings_voice_boost_footer">Makes quiet recordings louder. Peaks are softened instead of clipped, so higher levels may flatten loud passages.</string>
+    <string name="settings_mono">Mono audio</string>
+    <string name="settings_mono_summary">Both ears hear the same sound, useful with one earbud</string>
 </resources>

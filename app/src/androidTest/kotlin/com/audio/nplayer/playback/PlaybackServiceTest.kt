@@ -16,6 +16,7 @@ import com.audio.nplayer.core.media.service.PlaybackService
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
@@ -41,6 +42,7 @@ class PlaybackServiceTest {
     @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(90)
 
     @Inject lateinit var db: ChapterDatabase
+    @Inject lateinit var settings: com.audio.nplayer.core.datastore.SettingsRepository
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var controller: MediaController? = null
@@ -252,6 +254,29 @@ class PlaybackServiceTest {
         onMain { prepare(); play() }
         waitUntil(timeoutMs = 15_000, message = "playing again") { onMain { isPlaying } }
         waitUntil(message = "no longer missing") { db.bookDao().getById(bookId)?.isMissing == false }
+    }
+
+    @Test
+    fun skipSilenceRunsThroughSilenceAndListeningIsRecorded() = runBlocking {
+        TestDatabaseModule.reset(db)
+        bookId = insertTwoFileBook(context, db, firstFileHz = 0.0) // 20 s of silence, then 20 s of tone
+        settings.setSkipSilence(true)
+        try {
+            val c = connect()
+            startBook(c)
+            waitUntil(message = "playing") { onMain { isPlaying } }
+            // Without skipping, the silent first file alone takes 20 s.
+            waitUntil(timeoutMs = 12_000, message = "silence skipped into file 2") { onMain { currentMediaItemIndex == 1 } }
+            delay(6_000)
+            onMain { pause() }
+            waitUntil(message = "session recorded") { db.listeningSessionDao().getAll().isNotEmpty() }
+            val session = db.listeningSessionDao().getAll().single()
+            assertEquals(bookId, session.bookId)
+            assertTrue("listened ${session.listenedMs}", session.listenedMs >= 5_000)
+            assertTrue("saved ${session.silenceSkippedMs}", session.silenceSkippedMs >= 5_000)
+        } finally {
+            settings.setSkipSilence(false)
+        }
     }
 
     private companion object {
