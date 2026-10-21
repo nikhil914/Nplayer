@@ -36,6 +36,19 @@ interface BookDao {
     @Query("SELECT * FROM book WHERE last_played_at IS NOT NULL AND is_missing = 0 ORDER BY last_played_at DESC LIMIT 1")
     suspend fun getLastPlayed(): BookEntity?
 
+    /** The next book of the same series by series index (finished books are skipped). */
+    @Query(
+        """
+        SELECT b.* FROM book b, book cur
+        WHERE cur.id = :id AND b.id != cur.id
+            AND cur.series IS NOT NULL AND cur.series_index IS NOT NULL
+            AND b.series = cur.series COLLATE NOCASE AND b.series_index > cur.series_index
+            AND b.is_hidden = 0 AND b.is_missing = 0 AND b.status != 'FINISHED'
+        ORDER BY b.series_index LIMIT 1
+        """,
+    )
+    suspend fun nextInSeries(id: Long): BookEntity?
+
     @Query("SELECT * FROM book WHERE is_hidden = 0 AND is_missing = 0 ORDER BY last_played_at IS NULL, last_played_at DESC, title COLLATE NOCASE")
     suspend fun getPlayable(): List<BookEntity>
 

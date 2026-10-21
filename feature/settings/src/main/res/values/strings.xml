@@ -138,4 +138,29 @@
     <string name="settings_voice_boost_footer">Makes quiet recordings louder. Peaks are softened instead of clipped, so higher levels may flatten loud passages.</string>
     <string name="settings_mono">Mono audio</string>
     <string name="settings_mono_summary">Both ears hear the same sound, useful with one earbud</string>
+
+    <!-- M11: less tapping -->
+    <string name="settings_off">Off</string>
+    <string name="settings_watch_folders">Find new books automatically</string>
+    <string name="settings_watch_folders_summary">Checks your folders once a day and soon after new audio arrives on the device</string>
+    <string name="settings_skip_intro">Skip intro</string>
+    <string name="settings_skip_intro_footer">Skips the start of every file, for publisher jingles. Positions you pick yourself are never changed.</string>
+    <string name="settings_skip_outro">Skip outro</string>
+    <string name="settings_skip_outro_footer">Moves on to the next file before its last seconds play. The last file of a book plays to the end.</string>
+    <string name="settings_notification_bookmark">Bookmark button in notification</string>
+    <string name="settings_notification_bookmark_summary">Add a bookmark from the notification or lock screen</string>
+    <string name="settings_auto_sleep">Start sleep timer at night</string>
+    <string name="settings_auto_sleep_summary">Playback started during night hours turns on your default sleep timer</string>
+    <string name="settings_auto_sleep_hours">Night hours</string>
+    <string name="settings_auto_sleep_range">%1$s – %2$s</string>
+    <string name="settings_auto_sleep_from">Night starts at</string>
+    <string name="settings_auto_sleep_until">Night ends at</string>
+    <string name="settings_auto_backup">Automatic backup</string>
+    <string name="settings_auto_backup_footer">Saves the same file as Export to a folder you choose, such as a Drive or SD card folder. The newest 5 copies are kept.</string>
+    <string name="settings_backup_daily">Daily</string>
+    <string name="settings_backup_weekly">Weekly</string>
+    <string name="settings_backup_folder">Backup folder</string>
+    <string name="settings_backup_folder_none">Choose a folder</string>
+    <string name="settings_backup_folder_never">%1$s · no backup yet</string>
+    <string name="settings_backup_folder_last">%1$s · last backup %2$s</string>
 </resources>

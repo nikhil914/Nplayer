@@ -1,6 +1,7 @@
 package com.audio.nplayer.core.datastore
 
 import com.audio.nplayer.core.model.AutoRewindMode
+import com.audio.nplayer.core.model.AutomationSettings
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.LibraryTab
 import com.audio.nplayer.core.model.SleepSettings
@@ -22,6 +23,7 @@ interface SettingsRepository {
     val libraryTabs: Flow<List<LibraryTab>>
     /** Incremental rescan when the app starts (default on). */
     val rescanOnStart: Flow<Boolean>
+    val automationSettings: Flow<AutomationSettings>
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTrueBlack(enabled: Boolean)
@@ -40,4 +42,5 @@ interface SettingsRepository {
     suspend fun setLibraryPrefs(prefs: LibraryPrefs)
     suspend fun addRecentSearch(query: String)
     suspend fun clearRecentSearches()
+    suspend fun updateAutomation(change: (AutomationSettings) -> AutomationSettings)
 }

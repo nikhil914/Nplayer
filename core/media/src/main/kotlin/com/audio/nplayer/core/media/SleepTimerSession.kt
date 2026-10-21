@@ -8,7 +8,7 @@ import com.audio.nplayer.core.model.SleepTimerState
  * Custom session commands and session extras for the sleep timer. The timer lives in the
  * service; the app sets it with these commands and reads its state from the session extras.
  */
-internal object SleepTimerSession {
+object SleepTimerSession {
     const val SET_MINUTES = "com.audio.nplayer.sleep.SET_MINUTES"
     const val SET_END_OF_CHAPTER = "com.audio.nplayer.sleep.SET_END_OF_CHAPTER"
     const val CANCEL = "com.audio.nplayer.sleep.CANCEL"
@@ -49,4 +49,25 @@ internal object SleepTimerSession {
         )
         else -> SleepTimerState.Off
     }
+}
+
+/**
+ * The service's current sleep-timer state inside this process, for the Quick Settings tile
+ * (which must not start the playback service just to draw itself). Off when no service runs.
+ */
+object SleepTimerStatus {
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
+    val state: kotlinx.coroutines.flow.StateFlow<SleepTimerState> = _state
+
+    internal fun update(state: SleepTimerState) {
+        _state.value = state
+    }
+}
+
+/** Other custom session commands handled by the playback service. */
+internal object ServiceCommands {
+    /** Bookmark at the current position (notification / lock screen button). */
+    const val ADD_BOOKMARK = "com.audio.nplayer.ADD_BOOKMARK"
+
+    val commands: List<SessionCommand> = listOf(ADD_BOOKMARK).map { SessionCommand(it, Bundle.EMPTY) }
 }

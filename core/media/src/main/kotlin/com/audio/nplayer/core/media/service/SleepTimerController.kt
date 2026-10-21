@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.audio.nplayer.core.media.SleepTimerSession
+import com.audio.nplayer.core.media.SleepTimerStatus
 import com.audio.nplayer.core.media.logic.ShakeRule
 import com.audio.nplayer.core.media.logic.SleepTimer
 import com.audio.nplayer.core.model.SleepSettings
@@ -39,6 +40,14 @@ internal class SleepTimerController(
             field = value
             updateShakeListener()
         }
+
+    val isActive: Boolean get() = timer.isActive
+
+    /** "End of chapter" must see the real chapter end, so intro/outro skipping waits for it. */
+    val waitsForChapterEnd: Boolean get() = timer.state(running = false) == com.audio.nplayer.core.model.SleepTimerState.EndOfChapter
+
+    /** Auto sleep timer (night window): same as the user picking [minutes]. */
+    fun startMinutes(minutes: Int) = onCommand(SleepTimerSession.SET_MINUTES, Bundle().apply { putInt(SleepTimerSession.ARG_MINUTES, minutes) })
 
     fun onCommand(action: String, args: Bundle) {
         when (action) {
@@ -81,6 +90,7 @@ internal class SleepTimerController(
     }
 
     fun release() {
+        SleepTimerStatus.update(com.audio.nplayer.core.model.SleepTimerState.Off)
         stopListening()
         player.volume = 1f
     }
@@ -102,7 +112,9 @@ internal class SleepTimerController(
     }
 
     private fun publish() {
-        session()?.setSessionExtras(SleepTimerSession.toBundle(timer.state(running = player.isPlaying)))
+        val state = timer.state(running = player.isPlaying)
+        SleepTimerStatus.update(state)
+        session()?.setSessionExtras(SleepTimerSession.toBundle(state))
     }
 
     private fun updateShakeListener() {

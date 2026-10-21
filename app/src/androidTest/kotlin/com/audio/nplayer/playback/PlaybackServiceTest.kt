@@ -94,6 +94,37 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun notificationBookmarkButtonAddsABookmark() = runBlocking {
+        val c = connect()
+        startBook(c)
+        waitUntil(message = "playing") { onMain { isPlaying } }
+        onMain { seekTo(1, 4_000) }
+        waitUntil(message = "seek") { onMain { currentMediaItemIndex == 1 } }
+        onMain { sendCustomCommand(SessionCommand("com.audio.nplayer.ADD_BOOKMARK", Bundle.EMPTY), Bundle.EMPTY) }
+        waitUntil(message = "bookmark stored") { withContext(Dispatchers.IO) { db.bookmarkDao().getAll().isNotEmpty() } }
+        val bookmark = withContext(Dispatchers.IO) { db.bookmarkDao().getAll().single() }
+        assertEquals(bookId, bookmark.bookId)
+        assertTrue("global ${bookmark.globalPositionMs}", bookmark.globalPositionMs >= 24_000) // file 1 is 20 s
+    }
+
+    @Test
+    fun autoSleepTimerStartsWithNightPlayback() = runBlocking {
+        // A 24-hour window (from == until) makes "now" always night.
+        settings.updateAutomation { it.copy(autoSleep = true, autoSleepFromMinute = 0, autoSleepUntilMinute = 0) }
+        try {
+            val c = connect()
+            startBook(c)
+            waitUntil(message = "playing") { onMain { isPlaying } }
+            waitUntil(message = "timer running") {
+                onMain { com.audio.nplayer.core.media.SleepTimerSession.fromBundle(sessionExtras) is com.audio.nplayer.core.model.SleepTimerState.Countdown }
+            }
+        } finally {
+            onMain { sendCustomCommand(SessionCommand(com.audio.nplayer.core.media.SleepTimerSession.CANCEL, Bundle.EMPTY), Bundle.EMPTY) }
+            settings.updateAutomation { it.copy(autoSleep = false) }
+        }
+    }
+
+    @Test
     fun mediaControllerCommandsFromATestClient() = runBlocking {
         val c = connect()
         startBook(c)

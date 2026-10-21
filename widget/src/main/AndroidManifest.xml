@@ -12,5 +12,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/now_playing_widget_info" />
         </receiver>
+        <service
+            android:name=".SleepTimerTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_bedtime"
+            android:label="@string/tile_sleep_timer"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -97,6 +97,7 @@ internal class NowPlayingActions(
     val onEditBookmark: (Bookmark, String, String) -> Unit = { _, _, _ -> },
     val onDeleteBookmark: (Bookmark) -> Unit = {},
     val onRestart: () -> Unit = {},
+    val onPlayNextInSeries: () -> Unit = {},
     val onRepeatChapter: (Boolean) -> Unit = {},
     val onOpenBook: (Long) -> Unit = {},
     val sleep: SleepTimerActions = SleepTimerActions(),
@@ -162,6 +163,18 @@ internal fun NowPlayingScreen(
                     Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.body, color = stage.muted)
                     Spacer(Modifier.height(8.dp))
                     PillButton(stringResource(R.string.player_start_again), actions.onRestart)
+                    state.nextInSeries?.let { next ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.player_next_in_series, next.title),
+                            style = ChapterTheme.typography.body,
+                            color = stage.content,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        PillButton(stringResource(R.string.player_play_next_in_series), actions.onPlayNextInSeries)
+                    }
                     Spacer(Modifier.height(16.dp))
                 }
                 // Media playback controls and the seek bar are never mirrored (Material bidi rules).

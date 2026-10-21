@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.model.AutoRewindMode
+import com.audio.nplayer.core.model.AutomationSettings
+import com.audio.nplayer.core.model.BackupSchedule
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.SleepSettings
@@ -28,6 +30,7 @@ data class SettingsUiState(
     val display: DisplaySettings = DisplaySettings(),
     val playback: PlaybackSettings = PlaybackSettings(),
     val sleep: SleepSettings = SleepSettings(),
+    val automation: AutomationSettings = AutomationSettings(),
 )
 
 /** Outcome of an export/import, shown once as a snackbar. */
@@ -71,7 +74,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<SettingsUiState> =
-        combine(settings.rescanOnStart, settings.displaySettings, settings.playbackSettings, settings.sleepSettings, ::SettingsUiState)
+        combine(settings.rescanOnStart, settings.displaySettings, settings.playbackSettings, settings.sleepSettings, settings.automationSettings, ::SettingsUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun rescan() = scanner.requestScan(full = false)
@@ -104,6 +107,21 @@ class SettingsViewModel @Inject constructor(
     fun setSleepFade(enabled: Boolean) = updateSleep { it.copy(fadeOut = enabled) }
     fun setSleepShake(enabled: Boolean) = updateSleep { it.copy(shakeToExtend = enabled) }
 
+    fun setAutoSleep(enabled: Boolean) = updateAutomation { it.copy(autoSleep = enabled) }
+    fun setAutoSleepFrom(minute: Int) = updateAutomation { it.copy(autoSleepFromMinute = minute) }
+    fun setAutoSleepUntil(minute: Int) = updateAutomation { it.copy(autoSleepUntilMinute = minute) }
+    fun setSkipIntro(seconds: Int) = updateAutomation { it.copy(skipIntroSeconds = seconds) }
+    fun setSkipOutro(seconds: Int) = updateAutomation { it.copy(skipOutroSeconds = seconds) }
+    fun setNotificationBookmark(enabled: Boolean) = updateAutomation { it.copy(notificationBookmark = enabled) }
+    fun setWatchFolders(enabled: Boolean) = updateAutomation { it.copy(watchFolders = enabled) }
+
+    /** Off, or Daily/Weekly into [folderUri] (the UI asks for a folder first when there is none). */
+    fun setBackupSchedule(schedule: BackupSchedule, folderUri: String? = null) = updateAutomation {
+        it.copy(backupSchedule = schedule, backupFolderUri = folderUri ?: it.backupFolderUri)
+    }
+
+    private fun updateAutomation(change: (AutomationSettings) -> AutomationSettings) = launchEdit { settings.updateAutomation(change) }
+
     private fun updateSleep(change: (SleepSettings) -> SleepSettings) = launchEdit {
         settings.setSleepSettings(change(settings.sleepSettings.first()))
     }
@@ -115,6 +133,9 @@ class SettingsViewModel @Inject constructor(
     companion object {
         val SPEEDS = listOf(0.75f, 0.9f, 1.0f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
         val SKIP_SECONDS = listOf(5, 10, 15, 30, 45, 60)
+        /** Night window choices, minutes after midnight. */
+        val AUTO_SLEEP_FROM = listOf(19, 20, 21, 22, 23, 0).map { it * 60 }
+        val AUTO_SLEEP_UNTIL = listOf(4, 5, 6, 7, 8, 9).map { it * 60 }
     }
 }
 
