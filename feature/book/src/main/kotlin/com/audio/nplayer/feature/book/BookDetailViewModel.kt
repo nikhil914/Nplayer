@@ -13,6 +13,8 @@ import com.audio.nplayer.core.model.CollectionSummary
 import com.audio.nplayer.core.model.indexAtGlobal
 import com.audio.nplayer.core.scanner.audio.ChapterSuggestions
 import com.audio.nplayer.core.scanner.audio.SuggestState
+import com.audio.nplayer.core.remote.LookupCandidate
+import com.audio.nplayer.core.remote.MetadataLookup
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -42,7 +44,15 @@ sealed interface BookDetailUiState {
 }
 
 /** One-shot outcomes the screen reacts to. */
-enum class BookDetailEvent { HIDDEN, PROGRESS_RESET, ADDED_TO_COLLECTION, CHAPTERS_APPLIED }
+enum class BookDetailEvent { HIDDEN, PROGRESS_RESET, ADDED_TO_COLLECTION, CHAPTERS_APPLIED, DETAILS_APPLIED }
+
+/** "Find cover & details" (Open Library). */
+sealed interface LookupState {
+    data object Searching : LookupState
+    data class Results(val candidates: List<LookupCandidate>) : LookupState
+    data object Applying : LookupState
+    data object Offline : LookupState
+}
 
 /**
  * Assisted by book id so the same ViewModel serves the full-screen route and the
@@ -55,6 +65,7 @@ class BookDetailViewModel @AssistedInject constructor(
     private val actions: LibraryActions,
     private val player: PlayerConnection,
     private val suggestions: ChapterSuggestions,
+    private val lookup: MetadataLookup,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -145,6 +156,30 @@ class BookDetailViewModel @AssistedInject constructor(
     fun applySuggestions(startsMs: List<Long>, title: (Int) -> String) = launch {
         suggestions.apply(bookId, startsMs, title)
         _events.value = BookDetailEvent.CHAPTERS_APPLIED
+    }
+
+    private val _lookup = MutableStateFlow<LookupState?>(null)
+    val lookupState: StateFlow<LookupState?> = _lookup.asStateFlow()
+
+    fun findDetails() {
+        val book = (uiState.value as? BookDetailUiState.Ready)?.book ?: return
+        _lookup.value = LookupState.Searching
+        launch {
+            _lookup.value = runCatching { LookupState.Results(lookup.search(book.title, book.author)) }.getOrElse { LookupState.Offline }
+        }
+    }
+
+    fun applyDetails(candidate: LookupCandidate) {
+        _lookup.value = LookupState.Applying
+        launch {
+            runCatching { lookup.apply(bookId, candidate) }
+            _lookup.value = null
+            _events.value = BookDetailEvent.DETAILS_APPLIED
+        }
+    }
+
+    fun closeLookup() {
+        _lookup.value = null
     }
 
     private fun launch(block: suspend () -> Unit) {

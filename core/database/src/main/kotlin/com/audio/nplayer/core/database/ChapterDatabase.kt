@@ -12,6 +12,7 @@ import com.audio.nplayer.core.database.dao.LibraryBrowseDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
 import com.audio.nplayer.core.database.dao.ListeningSessionDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
+import com.audio.nplayer.core.database.dao.RemoteServerDao
 import com.audio.nplayer.core.database.dao.TranscriptDao
 import com.audio.nplayer.core.database.entity.BookEntity
 import com.audio.nplayer.core.database.entity.BookFileEntity
@@ -23,14 +24,15 @@ import com.audio.nplayer.core.database.entity.LibraryRootEntity
 import com.audio.nplayer.core.database.entity.ListeningSessionEntity
 import com.audio.nplayer.core.database.entity.PlaybackPositionEntity
 import com.audio.nplayer.core.database.entity.SeekHistoryEntity
+import com.audio.nplayer.core.database.entity.RemoteServerEntity
 import com.audio.nplayer.core.database.entity.TranscriptSegmentEntity
 
 /**
- * Schema v3 (v2: listening_session.silence_skipped_ms; v3: transcript_segment). Every later change bumps the version, adds a Migration in [Migrations] and a
+ * Schema v4 (v2: listening_session.silence_skipped_ms; v3: transcript_segment; v4: remote_server). Every later change bumps the version, adds a Migration in [Migrations] and a
  * MigrationTestHelper test against the exported JSON in core/database/schemas.
  */
 @Database(
-    version = 3,
+    version = 4,
     exportSchema = true,
     entities = [
         LibraryRootEntity::class,
@@ -44,6 +46,7 @@ import com.audio.nplayer.core.database.entity.TranscriptSegmentEntity
         CollectionBookEntity::class,
         SeekHistoryEntity::class,
         TranscriptSegmentEntity::class,
+        RemoteServerEntity::class,
     ],
 )
 abstract class ChapterDatabase : RoomDatabase() {
@@ -58,6 +61,7 @@ abstract class ChapterDatabase : RoomDatabase() {
     abstract fun libraryBrowseDao(): LibraryBrowseDao
     abstract fun listeningSessionDao(): ListeningSessionDao
     abstract fun transcriptDao(): TranscriptDao
+    abstract fun remoteServerDao(): RemoteServerDao
 }
 
 /** All migrations, in order. */
@@ -81,5 +85,20 @@ object Migrations {
         }
     }
 
-    val ALL: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /** v4: signed-in home servers (Jellyfin, Audiobookshelf). */
+    val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `remote_server` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `root_id` INTEGER NOT NULL, " +
+                    "`type` TEXT NOT NULL, `base_url` TEXT NOT NULL, `server_name` TEXT NOT NULL, `user_id` TEXT NOT NULL, " +
+                    "`user_name` TEXT NOT NULL, `token` TEXT NOT NULL, `refresh_token` TEXT, `device_id` TEXT NOT NULL, " +
+                    "`last_sync_at` INTEGER NOT NULL, `last_error` TEXT, " +
+                    "FOREIGN KEY(`root_id`) REFERENCES `library_root`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_remote_server_root_id` ON `remote_server` (`root_id`)")
+            db.execSQL("ALTER TABLE book ADD COLUMN remote_version TEXT")
+        }
+    }
+
+    val ALL: Array<androidx.room.migration.Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

@@ -10,6 +10,8 @@ data class PlaybackSnapshot(
     val isPlaying: Boolean,
     /** 0..1 through the whole book. */
     val progress: Float,
+    /** Place on the book's global timeline (home-server progress sync). */
+    val globalPositionMs: Long = 0,
     val skipBackSeconds: Int,
     val skipForwardSeconds: Int,
 )

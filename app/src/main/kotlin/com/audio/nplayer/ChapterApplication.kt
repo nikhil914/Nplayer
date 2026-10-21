@@ -9,6 +9,7 @@ import com.audio.nplayer.core.scanner.LibraryScanner
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.audio.nplayer.core.remote.RemoteSync
 import com.audio.nplayer.core.scanner.work.LibraryWatch
 import com.audio.nplayer.feature.settings.backup.BackupScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -26,6 +27,7 @@ class ChapterApplication : Application(), Configuration.Provider {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var libraryWatch: LibraryWatch
     @Inject lateinit var backupScheduler: BackupScheduler
+    @Inject lateinit var remoteSync: RemoteSync
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -38,6 +40,9 @@ class ChapterApplication : Application(), Configuration.Provider {
         // Settings → "Rescan when the app opens" (default on). Incremental and off the main
         // thread; with no roots it finishes immediately.
         appScope.launch { if (settings.rescanOnStart.first()) libraryScanner.requestScan(full = false) }
+        // Home servers: refresh their books and progress now and every 6 hours (no-op without servers).
+        remoteSync.schedule()
+        remoteSync.syncNow()
         // Background jobs follow their settings (folder watch, scheduled backup).
         appScope.launch {
             settings.automationSettings.map { it.watchFolders }.distinctUntilChanged().collect(libraryWatch::apply)

@@ -78,6 +78,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var sinks: Set<@JvmSuppressWildcards NowPlayingSink>
     @Inject lateinit var sessionDao: ListeningSessionDao
     @Inject lateinit var bookmarkDao: BookmarkDao
+    @Inject lateinit var streamAuth: com.audio.nplayer.core.model.StreamAuth
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     private lateinit var exoPlayer: ExoPlayer
@@ -101,7 +102,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        exoPlayer = PlayerFactory.create(this, effects)
+        exoPlayer = PlayerFactory.create(this, effects, streamAuth)
         player = ChapterAwarePlayer(exoPlayer).apply { beforeResume = ::applyAutoRewind }
         noisyHandler = BecomingNoisyHandler(this, exoPlayer)
         player.addListener(PlayerEvents())
@@ -332,6 +333,7 @@ class PlaybackService : MediaLibraryService() {
             coverUri = meta.artworkUri?.toString(),
             isPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
             progress = if (total > 0) (player.globalPosition().toFloat() / total).coerceIn(0f, 1f) else 0f,
+            globalPositionMs = player.globalPosition(),
             skipBackSeconds = (settings.skipBackMs / 1_000).toInt(),
             skipForwardSeconds = (settings.skipForwardMs / 1_000).toInt(),
         )
@@ -339,6 +341,9 @@ class PlaybackService : MediaLibraryService() {
 
     private fun onBookLoaded(bookId: Long, item: MediaItem?) {
         loadedBookId = bookId
+        // Streamed books keep Wi-Fi awake while playing; local ones only need the CPU.
+        val streamed = item?.localConfiguration?.uri?.scheme?.startsWith("http") == true
+        exoPlayer.setWakeMode(if (streamed) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
         pausedAt = item?.mediaMetadata?.extras.savedAt()
         lifecycleScope.launch {
             player.setChapters(bookId, queueLoader.chapters(bookId))

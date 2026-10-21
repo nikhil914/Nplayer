@@ -36,6 +36,7 @@ include(":core:media")
 include(":core:scanner")
 include(":core:designsystem")
 include(":core:transcript")
+include(":core:remote")
 
 include(":feature:library")
 include(":feature:book")

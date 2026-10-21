@@ -67,6 +67,7 @@ class LibraryScanEngine @Inject constructor(
         val files = AtomicInteger()
         val report: suspend () -> Unit = { onProgress(ScanProgress(books.get(), files.get())) }
         for (root in rootDao.getAll()) {
+            if (LibraryRootType.entries.firstOrNull { it.name == root.type }?.isRemote == true) continue // synced by core:remote
             scanRoot(root, full, books, files, report)
         }
         val referenced = bookDao.getAllCoverUris().toSet()

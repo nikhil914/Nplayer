@@ -54,7 +54,7 @@
     <string name="settings_version">Version</string>
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_privacy">Privacy</string>
-    <string name="settings_privacy_summary">No data is collected. Nothing leaves your device.</string>
+    <string name="settings_privacy_summary">No data is collected. Chapter only goes online to reach home servers you sign in to and, when you ask, Open Library for covers.</string>
     <string name="settings_coming_soon">Coming in a later build</string>
 
     <string name="settings_cancel">Cancel</string>
@@ -171,4 +171,29 @@
     <string name="settings_eq_bass_cut">Less bass</string>
     <string name="settings_eq_car">Car</string>
     <string name="settings_eq_less_hiss">Less hiss</string>
+
+    <!-- M13: home servers -->
+    <string name="settings_section_servers">Home servers</string>
+    <string name="servers_add">Add a server</string>
+    <string name="servers_add_summary">Stream books from Audiobookshelf or Jellyfin and keep your place in sync</string>
+    <string name="servers_jellyfin">Jellyfin</string>
+    <string name="servers_audiobookshelf">Audiobookshelf</string>
+    <string name="servers_url">Server address</string>
+    <string name="servers_url_hint">For example 192.168.1.20:13378 or https://books.example.com</string>
+    <string name="servers_user">User name</string>
+    <string name="servers_password">Password</string>
+    <string name="servers_sign_in">Sign in</string>
+    <string name="servers_cancel">Cancel</string>
+    <string name="servers_error_password">User name or password is wrong.</string>
+    <string name="servers_error_unreachable">Can\'t reach the server. Check the address and that this phone is on the same network.</string>
+    <string name="servers_error_other">Sign-in failed: %1$s</string>
+    <string name="servers_sync_now">Sync now</string>
+    <string name="servers_sync_summary">Fetch new books and positions from your servers</string>
+    <string name="servers_syncing">Syncing…</string>
+    <string name="servers_synced">synced %1$s</string>
+    <string name="servers_never_synced">not synced yet</string>
+    <string name="servers_last_error">last sync failed (%1$s)</string>
+    <string name="servers_remove_title">Sign out of %1$s?</string>
+    <string name="servers_remove_body">Its books leave your library on this phone. Your progress stays on the server.</string>
+    <string name="servers_remove">Sign out</string>
 </resources>

@@ -46,6 +46,8 @@ data class BookEntity(
     @ColumnInfo(name = "user_edited_fields", defaultValue = "0") val userEditedFields: Int = 0,
     /** Files skipped as corrupt/unsupported during the last scan (per-book warning). */
     @ColumnInfo(name = "skipped_files", defaultValue = "0") val skippedFiles: Int = 0,
+    /** Home-server books: the server's version of the book, to skip unchanged ones on sync (v4). */
+    @ColumnInfo(name = "remote_version") val remoteVersion: String? = null,
 )
 
 object EditedField {

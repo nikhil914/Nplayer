@@ -60,4 +60,15 @@
     <string name="book_suggest_discard">Discard</string>
     <string name="book_suggest_failed">This book\'s audio couldn\'t be read. Try again, or check that its files still play.</string>
     <string name="book_suggest_applied">Chapters updated</string>
+
+    <!-- M13: Open Library lookup -->
+    <string name="book_menu_find_details">Find cover &amp; details</string>
+    <string name="book_lookup_title">Find cover &amp; details</string>
+    <string name="book_lookup_searching">Searching Open Library…</string>
+    <string name="book_lookup_none">No matches on Open Library. Try editing the title or author first.</string>
+    <string name="book_lookup_offline">Couldn\'t reach Open Library. Check your connection.</string>
+    <string name="book_lookup_hint">Pick the right edition. Only the title and author were sent.</string>
+    <string name="book_lookup_applying">Saving cover and details…</string>
+    <string name="book_lookup_applied">Cover and details updated</string>
+    <string name="book_lookup_close">Close</string>
 </resources>
