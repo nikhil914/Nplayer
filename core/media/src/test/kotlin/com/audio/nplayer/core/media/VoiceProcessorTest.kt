@@ -28,6 +28,18 @@ class VoiceProcessorTest {
     }
 
     @Test
+    fun `empty input from the pipeline is ignored, before and after real audio`() {
+        // Media3's AudioProcessingPipeline feeds AudioProcessor.EMPTY_BUFFER when it has nothing;
+        // that is also a fresh processor's output buffer (crashed playback on device).
+        val p = processor()
+        p.queueInput(androidx.media3.common.audio.AudioProcessor.EMPTY_BUFFER)
+        assertFalse(p.output.hasRemaining())
+        assertArrayEquals(shortArrayOf(5, 6), run(p, 5, 6))
+        p.queueInput(androidx.media3.common.audio.AudioProcessor.EMPTY_BUFFER)
+        assertEquals(0, androidx.media3.common.audio.AudioProcessor.EMPTY_BUFFER.capacity())
+    }
+
+    @Test
     fun `off means samples pass through unchanged`() {
         val samples = shortArrayOf(0, 1000, -1000, 32767, -32768, 12345)
         assertArrayEquals(samples, run(processor(), *samples))
