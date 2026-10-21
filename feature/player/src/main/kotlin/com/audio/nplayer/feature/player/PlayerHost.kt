@@ -69,6 +69,7 @@ fun PlayerHost(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val transcript by viewModel.transcript.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf(false) }
     var miniHiddenForBook by rememberSaveable { mutableStateOf<Long?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
@@ -121,6 +122,9 @@ fun PlayerHost(
             onOpenBook = { id -> expanded = false; onOpenBook(id) },
             onSkipSilence = viewModel::setSkipSilence,
             onVoiceBoost = viewModel::setVoiceBoost,
+            onShowText = viewModel::setTextVisible,
+            onTextRetry = viewModel::retryText,
+            onTextDownload = viewModel::downloadTextLanguage,
             sleep = SleepTimerActions(
                 onMinutes = viewModel::setSleepTimer,
                 onEndOfChapter = viewModel::setSleepTimerEndOfChapter,
@@ -161,6 +165,7 @@ fun PlayerHost(
                     NowPlayingScreen(
                         state = state,
                         actions = actions,
+                        transcript = transcript,
                         coverModifier = coverTarget,
                         modifier = Modifier
                             .offset { IntOffset(0, dragOffset.value.roundToInt()) }

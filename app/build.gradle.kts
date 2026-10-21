@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.audio.nplayer"
-        versionCode = 12
-        versionName = "0.12.0-m12"
+        versionCode = 13
+        versionName = "0.12.1-m12"
         testInstrumentationRunner = "com.audio.nplayer.HiltTestRunner"
     }
 
@@ -60,6 +60,7 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
 
+    androidTestImplementation(projects.core.transcript)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)

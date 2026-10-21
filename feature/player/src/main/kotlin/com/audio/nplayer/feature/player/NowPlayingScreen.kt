@@ -103,6 +103,9 @@ internal class NowPlayingActions(
     val sleep: SleepTimerActions = SleepTimerActions(),
     val onSkipSilence: (Boolean) -> Unit = {},
     val onVoiceBoost: (Boolean) -> Unit = {},
+    val onShowText: (Boolean) -> Unit = {},
+    val onTextRetry: () -> Unit = {},
+    val onTextDownload: (String) -> Unit = {},
 )
 
 /** Light-on-tint colours used everywhere on Now Playing (independent of light/dark theme). */
@@ -118,6 +121,7 @@ private data class StageColors(val content: Color, val muted: Color, val chip: C
 internal fun NowPlayingScreen(
     state: PlayerUiState,
     actions: NowPlayingActions,
+    transcript: TranscriptUi = TranscriptUi(),
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
 ) {
@@ -143,13 +147,23 @@ internal fun NowPlayingScreen(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TopBar(state, stage, actions, onCarMode = { showCarMode = true })
+                TopBar(state, stage, actions, textVisible = transcript.visible, onCarMode = { showCarMode = true })
                 Spacer(Modifier.height(8.dp))
                 // The cover takes whatever height is left, so large fonts and short screens
                 // shrink it instead of pushing the controls off-screen.
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight)
-                    SwipeableCover(state, actions, coverModifier.size(side))
+                    if (transcript.visible) {
+                        TranscriptPanel(
+                            transcript = transcript,
+                            positionMs = now?.globalPositionMs ?: 0,
+                            onSeek = { actions.onSeek(it) },
+                            onDownloadLanguage = actions.onTextDownload,
+                            onRetry = actions.onTextRetry,
+                        )
+                    } else {
+                        val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight)
+                        SwipeableCover(state, actions, coverModifier.size(side))
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 Titles(state, stage)
@@ -249,7 +263,7 @@ private fun StageBackground(coverUri: String?, dominant: Color) {
 }
 
 @Composable
-private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions, onCarMode: () -> Unit) {
+private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions, textVisible: Boolean, onCarMode: () -> Unit) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -273,6 +287,7 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
                     trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
                     onClick = { menu = false; actions.onRepeatChapter(!repeat) },
                 )
+                CheckItem(stringResource(R.string.player_show_text), textVisible) { menu = false; actions.onShowText(!textVisible) }
                 CheckItem(stringResource(R.string.player_skip_silence), state.skipSilence) { menu = false; actions.onSkipSilence(!state.skipSilence) }
                 CheckItem(stringResource(R.string.player_voice_boost), state.voiceBoostDb > 0) { menu = false; actions.onVoiceBoost(state.voiceBoostDb == 0) }
                 DropdownMenuItem(
