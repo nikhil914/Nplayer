@@ -21,7 +21,14 @@ import com.audio.nplayer.core.media.MediaExtras.bookId
 import com.audio.nplayer.core.media.MediaExtras.savedAt
 import com.audio.nplayer.core.media.NowPlayingSink
 import com.audio.nplayer.core.media.PlaybackSnapshot
+import android.os.SystemClock
+import com.audio.nplayer.core.database.dao.ListeningSessionDao
+import com.audio.nplayer.core.database.entity.ListeningSessionEntity
 import com.audio.nplayer.core.media.R
+import com.audio.nplayer.core.media.di.ApplicationScope
+import com.audio.nplayer.core.media.logic.ListeningSessionTracker
+import kotlinx.coroutines.CoroutineScope
+import com.audio.nplayer.core.media.audio.SpeechAudioEffects
 import com.audio.nplayer.core.media.browse.BrowseLibrary
 import com.audio.nplayer.core.media.logic.AutoRewind
 import com.audio.nplayer.core.media.logic.FinishedRule
@@ -58,11 +65,15 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var browseLibrary: BrowseLibrary
     @Inject lateinit var sinks: Set<@JvmSuppressWildcards NowPlayingSink>
+    @Inject lateinit var sessionDao: ListeningSessionDao
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
     private lateinit var exoPlayer: ExoPlayer
     private lateinit var player: ChapterAwarePlayer
     private lateinit var noisyHandler: BecomingNoisyHandler
     private lateinit var sleepTimer: SleepTimerController
+    private val effects = SpeechAudioEffects()
+    private val sessions = ListeningSessionTracker(System::currentTimeMillis, SystemClock::elapsedRealtime)
     private var session: MediaLibrarySession? = null
 
     private var settings = PlaybackSettings()
@@ -75,7 +86,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        exoPlayer = PlayerFactory.create(this)
+        exoPlayer = PlayerFactory.create(this, effects)
         player = ChapterAwarePlayer(exoPlayer).apply { beforeResume = ::applyAutoRewind }
         noisyHandler = BecomingNoisyHandler(this, exoPlayer)
         player.addListener(PlayerEvents())
@@ -105,6 +116,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         positions.save(player)
+        recordSession(sessions.stop(effects.silenceSkippedMs()))
         noisyHandler.release()
         sleepTimer.release()
         session?.run {
@@ -151,6 +163,7 @@ class PlaybackService : MediaLibraryService() {
         val defaultChanged = new.defaultSpeed != settings.defaultSpeed
         val skipChanged = new.skipBackMs != settings.skipBackMs || new.skipForwardMs != settings.skipForwardMs
         settings = new
+        applySound(new)
         if (skipChanged) {
             session?.setMediaButtonPreferences(skipButtons(new))
             publishSnapshot()
@@ -158,6 +171,13 @@ class PlaybackService : MediaLibraryService() {
         player.skipBackMs = new.skipBackMs
         player.skipForwardMs = new.skipForwardMs
         if (defaultChanged) loadedBookId?.let(::applyBookSpeed)
+    }
+
+    /** Sound settings apply live: the processors read them per buffer. */
+    private fun applySound(s: PlaybackSettings) {
+        effects.voice.boostDb = s.voiceBoostDb
+        effects.voice.mono = s.monoAudio
+        if (exoPlayer.skipSilenceEnabled != s.skipSilence) exoPlayer.skipSilenceEnabled = s.skipSilence
     }
 
     /** Cold start (app opened, process restarted): load the last book, paused, for the mini player and resume. */
@@ -186,6 +206,22 @@ class PlaybackService : MediaLibraryService() {
                 val seconds = ticks / TICKS_PER_SECOND
                 if (seconds % SAVE_EVERY_S == 0) positions.save(player)
                 if (seconds % SINK_EVERY_S == 0) publishSnapshot()
+                if (seconds % SESSION_CHECK_S == 0) recordSession(sessions.checkpoint(effects.silenceSkippedMs()))
+            }
+        }
+    }
+
+    /** Stats: each finished listening stretch is written once, outliving the service's scope. */
+    private fun recordSession(session: ListeningSessionTracker.Session?) {
+        session ?: return
+        appScope.launch {
+            runCatching {
+                sessionDao.insert(
+                    ListeningSessionEntity(
+                        bookId = session.bookId, startedAt = session.startedAt, endedAt = session.endedAt,
+                        listenedMs = session.listenedMs, silenceSkippedMs = session.silenceSkippedMs,
+                    ),
+                )
             }
         }
     }
@@ -262,6 +298,9 @@ class PlaybackService : MediaLibraryService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             positions.save(player)
             sleepTimer.onIsPlayingChanged(isPlaying)
+            val skipped = effects.silenceSkippedMs()
+            val bookId = player.currentBookId()
+            recordSession(if (isPlaying && bookId != null) sessions.start(bookId, skipped) else sessions.stop(skipped))
             if (isPlaying) {
                 finishedBooks.clear()
                 player.currentBookId()?.takeIf(markedMissing::remove)?.let { id ->
@@ -283,7 +322,11 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             positions.save(player)
             val bookId = mediaItem?.mediaMetadata?.extras.bookId()
-            if (bookId != null && bookId != loadedBookId) onBookLoaded(bookId, mediaItem)
+            if (bookId != null && bookId != loadedBookId) {
+                onBookLoaded(bookId, mediaItem)
+                // Another book started while playing: close the previous book's session.
+                if (player.isPlaying) recordSession(sessions.start(bookId, effects.silenceSkippedMs()))
+            }
             player.notifyChapterChange(force = true)
         }
 
@@ -315,6 +358,7 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         const val SAVE_EVERY_S = 5
         const val SINK_EVERY_S = 15
+        const val SESSION_CHECK_S = 60
         const val TICK_MS = 200L
         const val TICKS_PER_SECOND = 5
     }

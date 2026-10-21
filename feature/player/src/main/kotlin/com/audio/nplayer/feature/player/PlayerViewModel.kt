@@ -37,6 +37,8 @@ data class PlayerUiState(
     val sleepDefaultMinutes: Int = SleepSettings().defaultMinutes,
     val skipBackMs: Long = PlaybackSettings().skipBackMs,
     val skipForwardMs: Long = PlaybackSettings().skipForwardMs,
+    val skipSilence: Boolean = false,
+    val voiceBoostDb: Int = 0,
 ) {
     val currentChapter: Chapter? get() = chapters.getOrNull(currentChapterIndex)
 
@@ -53,13 +55,13 @@ data class PlayerUiState(
 class PlayerViewModel @Inject constructor(
     private val connection: PlayerConnection,
     private val repository: LibraryRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val bookId: Flow<Long?> = connection.nowPlaying.map { it?.bookId }.distinctUntilChanged()
 
     private val extras: Flow<PlayerExtras> = combine(connection.sleepTimer, settings.sleepSettings, settings.playbackSettings) { timer, sleep, playback ->
-        PlayerExtras(timer, sleep.defaultMinutes, playback.skipBackMs, playback.skipForwardMs)
+        PlayerExtras(timer, sleep.defaultMinutes, playback.skipBackMs, playback.skipForwardMs, playback.skipSilence, playback.voiceBoostDb)
     }
 
     val uiState: StateFlow<PlayerUiState> = combine(
@@ -77,10 +79,19 @@ class PlayerViewModel @Inject constructor(
             sleepDefaultMinutes = x.sleepDefaultMinutes,
             skipBackMs = x.skipBackMs,
             skipForwardMs = x.skipForwardMs,
+            skipSilence = x.skipSilence,
+            voiceBoostDb = x.voiceBoostDb,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerUiState())
 
-    private data class PlayerExtras(val sleepTimer: SleepTimerState, val sleepDefaultMinutes: Int, val skipBackMs: Long, val skipForwardMs: Long)
+    private data class PlayerExtras(
+        val sleepTimer: SleepTimerState,
+        val sleepDefaultMinutes: Int,
+        val skipBackMs: Long,
+        val skipForwardMs: Long,
+        val skipSilence: Boolean,
+        val voiceBoostDb: Int,
+    )
 
     val seekJumps: Flow<SeekJump> = connection.seekJumps
 
@@ -104,6 +115,19 @@ class PlayerViewModel @Inject constructor(
     fun setSleepTimerEndOfChapter() = connection.setSleepTimerEndOfChapter()
     fun cancelSleepTimer() = connection.cancelSleepTimer()
     fun extendSleepTimer() = connection.extendSleepTimer()
+
+    fun setSkipSilence(enabled: Boolean) {
+        viewModelScope.launch { settings.setSkipSilence(enabled) }
+    }
+
+    /** Quick toggle from Now Playing: on = +6 dB (finer steps live in Settings → Sound). */
+    fun setVoiceBoost(on: Boolean) {
+        viewModelScope.launch { settings.setVoiceBoost(if (on) QUICK_BOOST_DB else 0) }
+    }
+
+    private companion object {
+        const val QUICK_BOOST_DB = 6
+    }
 
     fun updateBookmark(bookmark: Bookmark, title: String, note: String) {
         viewModelScope.launch { repository.updateBookmark(bookmark.id, title, note) }

@@ -48,6 +48,8 @@ data class ListeningSessionEntity(
     @ColumnInfo(name = "started_at") val startedAt: Long,
     @ColumnInfo(name = "ended_at") val endedAt: Long,
     @ColumnInfo(name = "listened_ms") val listenedMs: Long,
+    /** Audio cut by "Skip silence" during this session (schema v2). */
+    @ColumnInfo(name = "silence_skipped_ms", defaultValue = "0") val silenceSkippedMs: Long = 0,
 )
 
 @Entity(tableName = "collection")

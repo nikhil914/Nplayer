@@ -92,6 +92,10 @@ class SettingsViewModel @Inject constructor(
         settings.setSkipIntervals(settings.playbackSettings.first().skipBackMs, ms)
     }
 
+    fun setSkipSilence(enabled: Boolean) = launchEdit { settings.setSkipSilence(enabled) }
+    fun setVoiceBoost(db: Int) = launchEdit { settings.setVoiceBoost(db) }
+    fun setMonoAudio(enabled: Boolean) = launchEdit { settings.setMonoAudio(enabled) }
+
     fun setAllowExternalStart(allowed: Boolean) = launchEdit { settings.setAllowExternalStart(allowed) }
 
     fun setAutoRewind(option: RewindOption) = launchEdit { settings.setAutoRewind(option.mode, option.fixedMs) }

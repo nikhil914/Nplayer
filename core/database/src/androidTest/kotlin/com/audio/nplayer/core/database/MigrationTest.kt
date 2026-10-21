@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 
 /**
  * Migration safety net. v1 is the baseline: it must be creatable from the exported schema.
- * Each future version adds `migrate(n-1 → n)` here, validated against the exported JSON.
+ * Each version adds `migrate(n-1 → n)` here, validated against the exported JSON.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
@@ -32,6 +32,25 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate1To2KeepsListeningSessions() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            db.execSQL("INSERT INTO library_root (id, uri, display_name, type, added_at) VALUES (1, 'u', 'n', 'SAF_TREE', 0)")
+            db.execSQL(
+                "INSERT INTO book (id, library_root_id, title, root_uri, total_duration_ms, added_at, status) " +
+                    "VALUES (1, 1, 'Dune', 'r', 1000, 0, 'IN_PROGRESS')",
+            )
+            db.execSQL("INSERT INTO listening_session (book_id, started_at, ended_at, listened_ms) VALUES (1, 10, 70, 60000)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 2, true, Migrations.MIGRATION_1_2).use { db ->
+            db.query("SELECT listened_ms, silence_skipped_ms FROM listening_session").use { c ->
+                c.moveToFirst()
+                assertEquals(60_000L, c.getLong(0))
+                assertEquals(0L, c.getLong(1))
+            }
+        }
+    }
+
+    @Test
     fun allMigrationsRunToLatest() {
         helper.createDatabase(TEST_DB, 1).close()
         helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, *Migrations.ALL)
@@ -39,6 +58,6 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test.db"
-        const val LATEST_VERSION = 1
+        const val LATEST_VERSION = 2
     }
 }

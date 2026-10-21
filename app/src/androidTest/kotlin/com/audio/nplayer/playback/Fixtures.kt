@@ -30,9 +30,10 @@ fun writeWav(file: File, seconds: Int, freqHz: Double = 440.0, sampleRate: Int =
 }
 
 /** Inserts a 2-file book (each file one chapter) and returns its id. */
-suspend fun insertTwoFileBook(context: Context, db: ChapterDatabase, secondsPerFile: Int = 20): Long {
+/** [firstFileHz] = 0.0 makes the first file pure silence (skip-silence tests). */
+suspend fun insertTwoFileBook(context: Context, db: ChapterDatabase, secondsPerFile: Int = 20, firstFileHz: Double = 440.0): Long {
     val dir = File(context.filesDir, "fixture-book").apply { mkdirs() }
-    val f1 = writeWav(File(dir, "01.wav"), secondsPerFile, 440.0)
+    val f1 = writeWav(File(dir, "01.wav"), secondsPerFile, firstFileHz)
     val f2 = writeWav(File(dir, "02.wav"), secondsPerFile, 660.0)
     val rootId = db.libraryRootDao().insert(LibraryRootEntity(uri = "test://root", displayName = "Test", type = "SAF_TREE", addedAt = 0))
     val ms = secondsPerFile * 1000L

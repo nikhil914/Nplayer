@@ -45,6 +45,7 @@ class SettingsNavigation(
     val onOpenHiddenBooks: () -> Unit = {},
     val onOpenManageTabs: () -> Unit = {},
     val onOpenLicences: () -> Unit = {},
+    val onOpenStats: () -> Unit = {},
 )
 
 /** Every change Settings can make. */
@@ -59,6 +60,9 @@ internal class SettingsCallbacks(
     val onSkipForward: (Long) -> Unit = {},
     val onAutoRewind: (RewindOption) -> Unit = {},
     val onAllowExternalStart: (Boolean) -> Unit = {},
+    val onSkipSilence: (Boolean) -> Unit = {},
+    val onVoiceBoost: (Int) -> Unit = {},
+    val onMonoAudio: (Boolean) -> Unit = {},
     val onSleepDefault: (Int) -> Unit = {},
     val onSleepFade: (Boolean) -> Unit = {},
     val onSleepShake: (Boolean) -> Unit = {},
@@ -99,6 +103,9 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onSkipForward = viewModel::setSkipForward,
             onAutoRewind = viewModel::setAutoRewind,
             onAllowExternalStart = viewModel::setAllowExternalStart,
+            onSkipSilence = viewModel::setSkipSilence,
+            onVoiceBoost = viewModel::setVoiceBoost,
+            onMonoAudio = viewModel::setMonoAudio,
             onSleepDefault = viewModel::setSleepDefault,
             onSleepFade = viewModel::setSleepFade,
             onSleepShake = viewModel::setSleepShake,
@@ -136,7 +143,7 @@ private fun BackupEvent.message(resources: android.content.res.Resources): Strin
     BackupEvent.Failed -> resources.getString(R.string.settings_backup_failed)
 }
 
-internal enum class SettingsDialog { THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT }
+internal enum class SettingsDialog { THEME, SPEED, SKIP_BACK, SKIP_FORWARD, REWIND, SLEEP_DEFAULT, VOICE_BOOST }
 
 @Composable
 internal fun SettingsScreen(
@@ -160,9 +167,10 @@ internal fun SettingsScreen(
         ) {
             item("library") { LibraryGroup(state, navigation, callbacks) }
             item("playback") { PlaybackGroup(state, callbacks, open) }
+            item("sound") { SoundGroup(state, callbacks, open) }
             item("sleep") { SleepGroup(state.sleep, callbacks, open) }
             item("display") { DisplayGroup(state, callbacks, open) }
-            item("data") { DataGroup(callbacks) }
+            item("data") { DataGroup(navigation, callbacks) }
             item("about") { AboutGroup(navigation) }
         }
     }
@@ -205,6 +213,26 @@ private fun PlaybackGroup(state: SettingsUiState, callbacks: SettingsCallbacks, 
         }
     }
 }
+
+@Composable
+private fun SoundGroup(state: SettingsUiState, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
+    val playback = state.playback
+    CardGroup(header = stringResource(R.string.settings_section_sound)) {
+        row { SwitchRow(stringResource(R.string.settings_skip_silence), playback.skipSilence, callbacks.onSkipSilence, summary = stringResource(R.string.settings_skip_silence_summary)) }
+        row {
+            ListRow(
+                stringResource(R.string.settings_voice_boost),
+                summary = boostLabel(playback.voiceBoostDb, LocalResources.current),
+                summaryIsValue = true,
+                onClick = { open(SettingsDialog.VOICE_BOOST) },
+            )
+        }
+        row { SwitchRow(stringResource(R.string.settings_mono), playback.monoAudio, callbacks.onMonoAudio, summary = stringResource(R.string.settings_mono_summary)) }
+    }
+}
+
+private fun boostLabel(db: Int, resources: android.content.res.Resources): String =
+    if (db == 0) resources.getString(R.string.settings_voice_boost_off) else resources.getString(R.string.settings_voice_boost_db, db)
 
 @Composable
 private fun SleepGroup(sleep: SleepSettings, callbacks: SettingsCallbacks, open: (SettingsDialog) -> Unit) {
@@ -254,11 +282,11 @@ private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, o
 }
 
 @Composable
-private fun DataGroup(callbacks: SettingsCallbacks) {
+private fun DataGroup(navigation: SettingsNavigation, callbacks: SettingsCallbacks) {
     CardGroup(header = stringResource(R.string.settings_section_data)) {
         row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary), onClick = callbacks.onExport) }
         row { ListRow(stringResource(R.string.settings_import), summary = stringResource(R.string.settings_import_summary), onClick = callbacks.onImport) }
-        row { ListRow(stringResource(R.string.settings_stats), summary = stringResource(R.string.settings_coming_soon), enabled = false) }
+        row { ListRow(stringResource(R.string.settings_stats), summary = stringResource(R.string.settings_stats_summary), onClick = navigation.onOpenStats) }
     }
 }
 
@@ -319,6 +347,15 @@ private fun SettingsDialogs(dialog: SettingsDialog?, state: SettingsUiState, cal
             onSelect = pick(callbacks.onAutoRewind),
             onDismiss = onDismiss,
             footer = stringResource(R.string.settings_rewind_smart_explained),
+        )
+        SettingsDialog.VOICE_BOOST -> RadioDialog(
+            title = stringResource(R.string.settings_voice_boost),
+            options = com.audio.nplayer.core.model.PlaybackSettings.VOICE_BOOST_STEPS,
+            selected = state.playback.voiceBoostDb,
+            label = { boostLabel(it, resources) },
+            onSelect = pick(callbacks.onVoiceBoost),
+            onDismiss = onDismiss,
+            footer = stringResource(R.string.settings_voice_boost_footer),
         )
         SettingsDialog.SLEEP_DEFAULT -> RadioDialog(
             title = stringResource(R.string.settings_sleep_default),

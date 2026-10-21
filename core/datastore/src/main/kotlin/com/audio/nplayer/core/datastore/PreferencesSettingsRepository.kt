@@ -52,6 +52,9 @@ internal class PreferencesSettingsRepository @Inject constructor(
                 skipBackMs = prefs[Keys.SKIP_BACK_MS] ?: PlaybackSettings().skipBackMs,
                 skipForwardMs = prefs[Keys.SKIP_FORWARD_MS] ?: PlaybackSettings().skipForwardMs,
                 allowExternalStart = prefs[Keys.ALLOW_EXTERNAL_START] ?: PlaybackSettings().allowExternalStart,
+                skipSilence = prefs[Keys.SKIP_SILENCE] ?: false,
+                voiceBoostDb = prefs[Keys.VOICE_BOOST_DB] ?: 0,
+                monoAudio = prefs[Keys.MONO_AUDIO] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -69,6 +72,12 @@ internal class PreferencesSettingsRepository @Inject constructor(
     }
 
     override suspend fun setAllowExternalStart(allowed: Boolean) = edit { it[Keys.ALLOW_EXTERNAL_START] = allowed }
+
+    override suspend fun setSkipSilence(enabled: Boolean) = edit { it[Keys.SKIP_SILENCE] = enabled }
+
+    override suspend fun setVoiceBoost(db: Int) = edit { it[Keys.VOICE_BOOST_DB] = db.coerceIn(0, 12) }
+
+    override suspend fun setMonoAudio(enabled: Boolean) = edit { it[Keys.MONO_AUDIO] = enabled }
 
     override val sleepSettings: Flow<SleepSettings> = dataStore.data
         .map { prefs ->
@@ -170,5 +179,8 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val LIBRARY_TABS = stringPreferencesKey("library_tabs")
         val RESCAN_ON_START = booleanPreferencesKey("library_rescan_on_start")
         val ALLOW_EXTERNAL_START = booleanPreferencesKey("playback_allow_external_start")
+        val SKIP_SILENCE = booleanPreferencesKey("sound_skip_silence")
+        val VOICE_BOOST_DB = intPreferencesKey("sound_voice_boost_db")
+        val MONO_AUDIO = booleanPreferencesKey("sound_mono")
     }
 }

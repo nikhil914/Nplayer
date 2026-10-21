@@ -79,4 +79,6 @@
     <string name="player_problem_unsupported">This file is damaged or in a format this device can\'t play.</string>
     <string name="player_problem_other">Playback stopped because of an error.</string>
     <string name="player_try_again">Try again</string>
+    <string name="player_skip_silence">Skip silence</string>
+    <string name="player_voice_boost">Voice boost</string>
 </resources>

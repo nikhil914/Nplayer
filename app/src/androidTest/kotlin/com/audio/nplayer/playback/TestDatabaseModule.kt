@@ -11,6 +11,7 @@ import com.audio.nplayer.core.database.dao.ChapterDao
 import com.audio.nplayer.core.database.dao.CollectionDao
 import com.audio.nplayer.core.database.dao.LibraryBrowseDao
 import com.audio.nplayer.core.database.dao.LibraryRootDao
+import com.audio.nplayer.core.database.dao.ListeningSessionDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.di.DatabaseModule
 import dagger.Module
@@ -51,4 +52,5 @@ object TestDatabaseModule {
     @Provides fun seekHistoryDao(db: ChapterDatabase): SeekHistoryDao = db.seekHistoryDao()
     @Provides fun collectionDao(db: ChapterDatabase): CollectionDao = db.collectionDao()
     @Provides fun libraryBrowseDao(db: ChapterDatabase): LibraryBrowseDao = db.libraryBrowseDao()
+    @Provides fun listeningSessionDao(db: ChapterDatabase): ListeningSessionDao = db.listeningSessionDao()
 }
