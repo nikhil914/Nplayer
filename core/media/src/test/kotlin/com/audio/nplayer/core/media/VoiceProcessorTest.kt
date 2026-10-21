@@ -100,3 +100,20 @@ class SkippedSilenceCounterTest {
         assertEquals(2_600L, c.update(0, 0)) // flushed, rate unknown yet
     }
 }
+
+class EqualizerCurvesTest {
+    @Test
+    fun `presets shape speech and respect the device range`() {
+        val curves = com.audio.nplayer.core.media.audio.EqualizerCurves
+        val off = com.audio.nplayer.core.model.EqualizerPreset.OFF
+        val voice = com.audio.nplayer.core.model.EqualizerPreset.VOICE_CLARITY
+        val bass = com.audio.nplayer.core.model.EqualizerPreset.BASS_CUT
+        assertEquals(0f, curves.gainDb(off, 60), 0f)
+        assertEquals(-6f, curves.gainDb(voice, 60), 0f)
+        assertEquals(4f, curves.gainDb(voice, 3_000), 0f)
+        // 60 Hz band (60 000 mHz) of BASS_CUT wants −9 dB, the phone allows −15…+15 dB.
+        assertEquals((-900).toShort(), curves.levelMb(bass, 60_000, -1500, 1500))
+        // A device limited to ±6 dB clamps it.
+        assertEquals((-600).toShort(), curves.levelMb(bass, 60_000, -600, 600))
+    }
+}

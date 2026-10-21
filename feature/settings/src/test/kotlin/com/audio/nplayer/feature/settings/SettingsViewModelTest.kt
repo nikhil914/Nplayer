@@ -158,6 +158,7 @@ private class FakeSettingsRepository : SettingsRepository {
     override suspend fun setSkipSilence(enabled: Boolean) = playback.update { it.copy(skipSilence = enabled) }
     override suspend fun setVoiceBoost(db: Int) = playback.update { it.copy(voiceBoostDb = db) }
     override suspend fun setMonoAudio(enabled: Boolean) = playback.update { it.copy(monoAudio = enabled) }
+    override suspend fun setEqualizer(preset: com.audio.nplayer.core.model.EqualizerPreset) = playback.update { it.copy(equalizer = preset) }
     override suspend fun setLibraryTabs(tabs: List<LibraryTab>) { this.tabs.value = tabs }
     val rescan = MutableStateFlow(true)
     override val rescanOnStart: Flow<Boolean> = rescan

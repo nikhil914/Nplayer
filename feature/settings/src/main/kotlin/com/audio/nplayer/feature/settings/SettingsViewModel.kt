@@ -98,6 +98,7 @@ class SettingsViewModel @Inject constructor(
     fun setSkipSilence(enabled: Boolean) = launchEdit { settings.setSkipSilence(enabled) }
     fun setVoiceBoost(db: Int) = launchEdit { settings.setVoiceBoost(db) }
     fun setMonoAudio(enabled: Boolean) = launchEdit { settings.setMonoAudio(enabled) }
+    fun setEqualizer(preset: com.audio.nplayer.core.model.EqualizerPreset) = launchEdit { settings.setEqualizer(preset) }
 
     fun setAllowExternalStart(allowed: Boolean) = launchEdit { settings.setAllowExternalStart(allowed) }
 

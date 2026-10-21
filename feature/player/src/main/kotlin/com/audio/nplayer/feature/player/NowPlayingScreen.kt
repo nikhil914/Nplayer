@@ -134,6 +134,7 @@ internal fun NowPlayingScreen(
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showBookmarkNote by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
+    var showCarMode by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         StageBackground(now?.coverUri, cover.dominant)
@@ -142,7 +143,7 @@ internal fun NowPlayingScreen(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TopBar(state, stage, actions)
+                TopBar(state, stage, actions, onCarMode = { showCarMode = true })
                 Spacer(Modifier.height(8.dp))
                 // The cover takes whatever height is left, so large fonts and short screens
                 // shrink it instead of pushing the controls off-screen.
@@ -201,6 +202,8 @@ internal fun NowPlayingScreen(
         }
     }
 
+    if (showCarMode) CarModeScreen(state, actions, onExit = { showCarMode = false })
+
     if (showChapters) {
         ChaptersSheet(
             state = state,
@@ -246,7 +249,7 @@ private fun StageBackground(coverUri: String?, dominant: Color) {
 }
 
 @Composable
-private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
+private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions, onCarMode: () -> Unit) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -272,6 +275,10 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
                 )
                 CheckItem(stringResource(R.string.player_skip_silence), state.skipSilence) { menu = false; actions.onSkipSilence(!state.skipSilence) }
                 CheckItem(stringResource(R.string.player_voice_boost), state.voiceBoostDb > 0) { menu = false; actions.onVoiceBoost(state.voiceBoostDb == 0) }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.player_car_mode), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+                    onClick = { menu = false; onCarMode() },
+                )
                 state.nowPlaying?.bookId?.let { id ->
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.player_go_to_book), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },

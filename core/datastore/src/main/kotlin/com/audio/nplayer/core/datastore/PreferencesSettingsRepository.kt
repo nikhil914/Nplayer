@@ -57,6 +57,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
                 skipSilence = prefs[Keys.SKIP_SILENCE] ?: false,
                 voiceBoostDb = prefs[Keys.VOICE_BOOST_DB] ?: 0,
                 monoAudio = prefs[Keys.MONO_AUDIO] ?: false,
+                equalizer = enumOr(prefs[Keys.EQUALIZER], com.audio.nplayer.core.model.EqualizerPreset.OFF),
             )
         }
         .distinctUntilChanged()
@@ -80,6 +81,8 @@ internal class PreferencesSettingsRepository @Inject constructor(
     override suspend fun setVoiceBoost(db: Int) = edit { it[Keys.VOICE_BOOST_DB] = db.coerceIn(0, 12) }
 
     override suspend fun setMonoAudio(enabled: Boolean) = edit { it[Keys.MONO_AUDIO] = enabled }
+
+    override suspend fun setEqualizer(preset: com.audio.nplayer.core.model.EqualizerPreset) = edit { it[Keys.EQUALIZER] = preset.name }
 
     override val sleepSettings: Flow<SleepSettings> = dataStore.data
         .map { prefs ->
@@ -220,6 +223,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val SKIP_SILENCE = booleanPreferencesKey("sound_skip_silence")
         val VOICE_BOOST_DB = intPreferencesKey("sound_voice_boost_db")
         val MONO_AUDIO = booleanPreferencesKey("sound_mono")
+        val EQUALIZER = stringPreferencesKey("sound_equalizer")
         val AUTO_SLEEP = booleanPreferencesKey("auto_sleep")
         val AUTO_SLEEP_FROM = intPreferencesKey("auto_sleep_from_minute")
         val AUTO_SLEEP_UNTIL = intPreferencesKey("auto_sleep_until_minute")

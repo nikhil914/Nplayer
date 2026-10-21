@@ -85,6 +85,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var noisyHandler: BecomingNoisyHandler
     private lateinit var sleepTimer: SleepTimerController
     private val effects = SpeechAudioEffects()
+    private val equalizer = com.audio.nplayer.core.media.audio.SpeechEqualizer()
     private val sessions = ListeningSessionTracker(System::currentTimeMillis, SystemClock::elapsedRealtime)
     private var session: MediaLibrarySession? = null
 
@@ -104,6 +105,7 @@ class PlaybackService : MediaLibraryService() {
         player = ChapterAwarePlayer(exoPlayer).apply { beforeResume = ::applyAutoRewind }
         noisyHandler = BecomingNoisyHandler(this, exoPlayer)
         player.addListener(PlayerEvents())
+        equalizer.attach(exoPlayer.audioSessionId)
         sleepTimer = SleepTimerController(this, player) { session }
 
         session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader, browseLibrary, packageName, { settings.allowExternalStart }, sleepTimer::onCommand, ::onServiceCommand))
@@ -143,6 +145,7 @@ class PlaybackService : MediaLibraryService() {
             release()
             session = null
         }
+        equalizer.release()
         exoPlayer.release()
         super.onDestroy()
     }
@@ -259,6 +262,7 @@ class PlaybackService : MediaLibraryService() {
         effects.voice.boostDb = s.voiceBoostDb
         effects.voice.mono = s.monoAudio
         if (exoPlayer.skipSilenceEnabled != s.skipSilence) exoPlayer.skipSilenceEnabled = s.skipSilence
+        equalizer.setPreset(s.equalizer)
     }
 
     /** Cold start (app opened, process restarted): load the last book, paused, for the mini player and resume. */
@@ -375,6 +379,8 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class PlayerEvents : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = publishSnapshot()
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) = equalizer.attach(audioSessionId)
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = publishSnapshot()
 
