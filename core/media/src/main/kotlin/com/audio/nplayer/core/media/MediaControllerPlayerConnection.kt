@@ -3,6 +3,9 @@ package com.audio.nplayer.core.media
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -46,11 +49,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -72,7 +78,29 @@ internal class MediaControllerPlayerConnection @Inject constructor(
     private val _sleepTimer = MutableStateFlow<SleepTimerState>(SleepTimerState.Off)
     override val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
 
+    /** Bumped on every connect/disconnect so a connection that finishes after a disconnect is dropped. */
+    private var generation = 0
+    private var connecting = false
+
     init {
+        // Bound only while the app is on screen (or a command needs it). A controller held for the
+        // whole process kept PlaybackService bound after the app was closed, so the service was never
+        // destroyed and its notification could not go away.
+        scope.launch(Dispatchers.Main) {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(
+                object : DefaultLifecycleObserver {
+                    override fun onStart(owner: LifecycleOwner) = connect()
+                    override fun onStop(owner: LifecycleOwner) = disconnect()
+                },
+            )
+        }
+    }
+
+    /** Main thread only. */
+    private fun connect() {
+        if (controller.value != null || connecting) return
+        connecting = true
+        val myGeneration = ++generation
         scope.launch(Dispatchers.Main) {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
             val listener = object : MediaController.Listener {
@@ -81,9 +109,22 @@ internal class MediaControllerPlayerConnection @Inject constructor(
                 }
             }
             val built = runCatching { MediaController.Builder(context, token).setListener(listener).buildAsync().await() }.getOrNull()
+            if (myGeneration != generation) {
+                built?.release() // the app went to the background meanwhile
+                return@launch
+            }
+            connecting = false
             built?.let { _sleepTimer.value = SleepTimerSession.fromBundle(it.sessionExtras) }
             controller.value = built
         }
+    }
+
+    /** Main thread only. */
+    private fun disconnect() {
+        generation++
+        connecting = false
+        controller.value?.release()
+        controller.value = null
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -211,7 +252,10 @@ internal class MediaControllerPlayerConnection @Inject constructor(
     }
 
     private fun withController(block: (MediaController) -> Unit) {
-        scope.launch(Dispatchers.Main) { controller.value?.let(block) }
+        scope.launch(Dispatchers.Main) {
+            connect()
+            withTimeoutOrNull(CONNECT_TIMEOUT_MS) { controller.filterNotNull().first() }?.let(block)
+        }
     }
 
     private fun seekGlobal(c: MediaController, target: Long, record: Boolean) {
@@ -291,5 +335,6 @@ internal class MediaControllerPlayerConnection @Inject constructor(
 
     private companion object {
         const val TICK_MS = 500L
+        const val CONNECT_TIMEOUT_MS = 10_000L
     }
 }

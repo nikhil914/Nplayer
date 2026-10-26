@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.audio.nplayer"
-        versionCode = 14
-        versionName = "0.13.0-m13"
+        versionCode = 15
+        versionName = "0.13.1-m13"
         testInstrumentationRunner = "com.audio.nplayer.HiltTestRunner"
     }
 
