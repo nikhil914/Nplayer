@@ -133,7 +133,10 @@ class PlaybackService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         positions.save(player)
         // Keep playing in the background if the user swiped the app away mid-book; otherwise stop.
-        if (!player.playWhenReady || player.mediaItemCount == 0) pauseAllPlayersAndStopSelf()
+        // playWhenReady alone isn't enough: it stays true at the end of a book and after an error.
+        val ongoing = player.playWhenReady && player.mediaItemCount > 0 &&
+            player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE
+        if (!ongoing) pauseAllPlayersAndStopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
