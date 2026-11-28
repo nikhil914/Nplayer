@@ -74,7 +74,7 @@ internal fun OnboardingScreen(storageDenied: Boolean, onAddFolder: () -> Unit, o
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(56.dp))
-        ChapterIconImage(ChapterIcons.AutoStories, contentDescription = null, tint = colors.accent, modifier = Modifier.size(56.dp))
+        ChapterIconImage(ChapterIcons.AutoStories, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(20.dp))
         Text(
             stringResource(R.string.onboarding_title, stringResource(DesignR.string.app_name)),
@@ -117,7 +117,7 @@ internal fun OnboardingScreen(storageDenied: Boolean, onAddFolder: () -> Unit, o
         ) {
             PillButton(stringResource(R.string.onboarding_add_folder), onAddFolder, Modifier.fillMaxWidth())
             TextButton(onClick = onScanDevice) {
-                Text(stringResource(R.string.onboarding_scan_device), style = ChapterTheme.typography.label, color = colors.accent)
+                Text(stringResource(R.string.onboarding_scan_device), style = ChapterTheme.typography.label, color = colors.accentText)
             }
             if (storageDenied) {
                 Text(
@@ -155,7 +155,7 @@ private fun NotificationPermissionGroup() {
                 Text(
                     text = stringResource(if (granted) R.string.onboarding_notifications_granted else R.string.onboarding_notifications_allow),
                     style = ChapterTheme.typography.label,
-                    color = if (granted) ChapterTheme.colors.onSurfaceMuted else ChapterTheme.colors.accent,
+                    color = if (granted) ChapterTheme.colors.onSurfaceMuted else ChapterTheme.colors.accentText,
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }

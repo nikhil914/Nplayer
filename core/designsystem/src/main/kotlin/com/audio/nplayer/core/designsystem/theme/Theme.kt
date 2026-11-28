@@ -1,6 +1,8 @@
 package com.audio.nplayer.core.designsystem.theme
 
+import android.content.pm.ApplicationInfo
 import android.os.Build
+import android.util.Log
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -11,15 +13,27 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 private val LocalChapterColors = staticCompositionLocalOf { LightChapterColors }
 private val LocalChapterTypography = staticCompositionLocalOf { DefaultChapterTypography }
 private val LocalChapterShapes = staticCompositionLocalOf { ChapterShapes() }
 private val LocalChapterSpacing = staticCompositionLocalOf { ChapterSpacing() }
+private val LocalChapterHaptics = staticCompositionLocalOf { ChapterHaptics.None }
+
+/**
+ * True when the system asks for no animations. Gate every infinite or decorative animation
+ * (wave, shimmer, breathe, ghost labels, shape morph) on this explicitly; springs become snaps
+ * or 150 ms crossfades.
+ */
+val LocalReducedMotion = staticCompositionLocalOf { false }
 
 /**
  * Chapter theme host.
@@ -27,12 +41,19 @@ private val LocalChapterSpacing = staticCompositionLocalOf { ChapterSpacing() }
  * @param darkTheme follow the system by default.
  * @param trueBlack AMOLED black surfaces (dark only).
  * @param dynamicColor Material You colours on Android 12+, otherwise the terracotta accent.
+ * @param contrast palette contrast; null follows the system setting (Android 14+). Ignored with
+ *   dynamic colour, whose system palette already applies contrast.
+ * @param reducedMotion null follows the system "Remove animations" setting.
+ * @param hapticsEnabled the single switch for every [ChapterHaptics] call.
  */
 @Composable
 fun ChapterTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     trueBlack: Boolean = false,
     dynamicColor: Boolean = false,
+    contrast: ContrastLevel? = null,
+    reducedMotion: Boolean? = null,
+    hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -43,25 +64,41 @@ fun ChapterTheme(
     } else {
         null
     }
+    val contrastLevel = contrast ?: rememberContrastLevel()
+    val motionReduced = reducedMotion ?: rememberReducedMotion()
 
-    val colors = remember(darkTheme, trueBlack, dynamicScheme) {
-        val base = dynamicScheme?.toChapterColors(darkTheme)
-            ?: if (darkTheme) DarkChapterColors else LightChapterColors
-        if (darkTheme && trueBlack) base.withTrueBlack() else base
+    val colors = remember(darkTheme, trueBlack, dynamicScheme, contrastLevel) {
+        dynamicScheme?.toChapterColors(darkTheme, trueBlack)
+            ?: chapterColors(darkTheme, trueBlack, contrastLevel)
     }
-    val colorScheme = remember(colors, dynamicScheme) { colors.toMaterialColorScheme(dynamicScheme) }
-    val typography = DefaultChapterTypography
+    val colorScheme = remember(colors) { colors.toMaterialColorScheme() }
+    val typography = remember(darkTheme) { chapterTypography(isDark = darkTheme) }
+    val materialTypography = remember(typography) { typography.toMaterialTypography() }
     val shapes = remember { ChapterShapes() }
+    val hapticFeedback = LocalHapticFeedback.current
+    val haptics = remember(hapticFeedback, hapticsEnabled) { ChapterHaptics(hapticFeedback, hapticsEnabled) }
+
+    if (dynamicScheme != null) {
+        // Dynamic palettes are generated to pass, but Chapter's pairings differ from Material's
+        // (e.g. accentText on background). Log any pair under its threshold in debug builds.
+        LaunchedEffect(colors) {
+            if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                ChapterContrast.failures(colors).forEach { Log.w("ChapterContrast", "Dynamic colour: $it") }
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalChapterColors provides colors,
         LocalChapterTypography provides typography,
         LocalChapterShapes provides shapes,
         LocalChapterSpacing provides ChapterSpacing(),
+        LocalChapterHaptics provides haptics,
+        LocalReducedMotion provides motionReduced,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typography.toMaterialTypography(),
+            typography = materialTypography,
             shapes = shapes.toMaterialShapes(),
         ) {
             // Icons/text outside a Surface or Scaffold (Now Playing, Search, Onboarding) would
@@ -81,35 +118,60 @@ object ChapterTheme {
         @Composable @ReadOnlyComposable get() = LocalChapterShapes.current
     val spacing: ChapterSpacing
         @Composable @ReadOnlyComposable get() = LocalChapterSpacing.current
+    val haptics: ChapterHaptics
+        @Composable @ReadOnlyComposable get() = LocalChapterHaptics.current
+    val reducedMotion: Boolean
+        @Composable @ReadOnlyComposable get() = LocalReducedMotion.current
 }
 
 /**
- * Builds the M3 scheme stock components read. Neutral surfaces come from Chapter tokens so
- * that M3 widgets (menus, dialogs, switches) match the card/background split.
+ * Builds the M3 scheme stock components read (Appendix 3 §3.5). Every colour role is set by name,
+ * so no Material baseline purple can leak into snackbars, chips, fields or indicators.
  */
-private fun ChapterColors.toMaterialColorScheme(dynamic: ColorScheme?): ColorScheme {
-    val base = dynamic ?: if (isDark) darkColorScheme() else lightColorScheme()
+internal fun ChapterColors.toMaterialColorScheme(): ColorScheme {
+    // Dark: sheet + 4 % white; light: the highest tonal layer.
+    val containerHigh = if (isDark) Color.White.copy(alpha = 0.04f).compositeOver(sheet) else surfaceHighest
+    // Start from the matching baseline only for roles Material may add later; every known role is set.
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = accent,
         onPrimary = onAccent,
         primaryContainer = accentContainer,
         onPrimaryContainer = onAccentContainer,
-        secondary = accent,
-        onSecondary = onAccent,
-        secondaryContainer = accentContainer,
-        onSecondaryContainer = onAccentContainer,
+        inversePrimary = inverseAccent,
+        // M3 "secondary" is used for secondary text-weight elements: a deep clay.
+        secondary = onSecondaryContainer,
+        onSecondary = secondaryContainer,
+        secondaryContainer = secondaryContainer,
+        onSecondaryContainer = onSecondaryContainer,
+        tertiary = tertiary,
+        onTertiary = onTertiary,
+        tertiaryContainer = tertiaryContainer,
+        onTertiaryContainer = onTertiaryContainer,
         background = background,
         onBackground = onSurface,
         surface = background,
         onSurface = onSurface,
+        surfaceVariant = surfaceHighest,
         onSurfaceVariant = onSurfaceMuted,
-        surfaceContainerLowest = card,
-        surfaceContainerLow = card,
-        surfaceContainer = card,
-        surfaceContainerHigh = sheet,
-        surfaceContainerHighest = sheet,
-        surfaceVariant = progressTrack,
-        outlineVariant = divider,
+        // No M3 tonal tint: Chapter layers surfaces explicitly.
+        surfaceTint = Color.Transparent,
+        inverseSurface = inverseSurface,
+        inverseOnSurface = inverseOnSurface,
         error = error,
+        onError = onError,
+        errorContainer = errorContainer,
+        onErrorContainer = onErrorContainer,
+        outline = outline,
+        outlineVariant = divider,
+        // Alpha is applied by the scrim token at the call site.
+        scrim = Color.Black,
+        surfaceBright = if (isDark) surfaceHighest else card,
+        surfaceContainer = sheet,
+        surfaceContainerHigh = containerHigh,
+        surfaceContainerHighest = surfaceHighest,
+        surfaceContainerLow = if (isDark) card else sheet,
+        surfaceContainerLowest = card,
+        surfaceDim = background,
     )
 }

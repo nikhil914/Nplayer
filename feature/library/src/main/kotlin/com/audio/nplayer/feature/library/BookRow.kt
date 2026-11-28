@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.audio.nplayer.core.designsystem.component.BookCover
+import com.audio.nplayer.core.designsystem.component.ChapterProgressBar
 import com.audio.nplayer.core.designsystem.component.formatDuration
 import com.audio.nplayer.core.designsystem.component.formatTimeLeft
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
@@ -50,8 +50,21 @@ internal fun BookListItem.timeText(): String {
     }
 }
 
+private val BookListItem.isFinished: Boolean
+    get() = !book.isMissing && book.status == BookStatus.FINISHED
+
+/** In progress (accent bar) or finished (full tertiary bar). */
 private val BookListItem.showsProgress: Boolean
-    get() = !book.isMissing && book.status != BookStatus.FINISHED && (globalPositionMs > 0 || book.status == BookStatus.IN_PROGRESS)
+    get() = !book.isMissing && (isFinished || globalPositionMs > 0 || book.status == BookStatus.IN_PROGRESS)
+
+/** Missing → error, finished → tertiary (paired with the full teal bar), in progress → onSurface. */
+@Composable
+private fun BookListItem.timeColor() = when {
+    book.isMissing -> ChapterTheme.colors.error
+    isFinished -> ChapterTheme.colors.tertiary
+    showsProgress -> ChapterTheme.colors.onSurface
+    else -> ChapterTheme.colors.onSurfaceMuted
+}
 
 @Composable
 private fun Modifier.bookSemantics(item: BookListItem, selected: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit): Modifier {
@@ -91,7 +104,7 @@ internal fun BookRow(
             Checkbox(checked = selected, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = colors.accent))
             Spacer(Modifier.width(8.dp))
         }
-        BookCover(book.coverUri, book.title, Modifier.size(64.dp), shape = ChapterTheme.shapes.artworkSmall)
+        BookCover(book.coverUri, book.title, Modifier.size(64.dp), shape = ChapterTheme.shapes.artworkRow)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(book.title, style = ChapterTheme.typography.listTitle, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -104,7 +117,7 @@ internal fun BookRow(
                     ProgressLine(item, Modifier.weight(1f))
                     Spacer(Modifier.width(10.dp))
                 }
-                Text(item.timeText(), style = ChapterTheme.typography.time, color = if (book.isMissing) colors.error else colors.onSurfaceMuted)
+                Text(item.timeText(), style = ChapterTheme.typography.time, color = item.timeColor())
             }
         }
     }
@@ -149,18 +162,11 @@ internal fun BookGridItem(
         Spacer(Modifier.height(6.dp))
         Text(book.title, style = ChapterTheme.typography.label, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
         book.author?.let { Text(it, style = ChapterTheme.typography.caption, color = colors.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        Text(item.timeText(), style = ChapterTheme.typography.caption, color = if (book.isMissing) colors.error else colors.onSurfaceMuted)
+        Text(item.timeText(), style = ChapterTheme.typography.caption, color = item.timeColor())
     }
 }
 
 @Composable
 private fun ProgressLine(item: BookListItem, modifier: Modifier) {
-    LinearProgressIndicator(
-        progress = { item.progress },
-        modifier = modifier.height(3.dp),
-        color = ChapterTheme.colors.accent,
-        trackColor = ChapterTheme.colors.progressTrack,
-        drawStopIndicator = {},
-        gapSize = 0.dp,
-    )
+    ChapterProgressBar(progress = { item.progress }, modifier = modifier, finished = item.isFinished)
 }

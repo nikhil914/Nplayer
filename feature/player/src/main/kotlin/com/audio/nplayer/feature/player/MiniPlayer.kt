@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,9 +32,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.audio.nplayer.core.designsystem.component.BookCover
+import com.audio.nplayer.core.designsystem.component.ChapterMiniProgress
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.designsystem.theme.floatingElevation
 import com.audio.nplayer.core.model.NowPlaying
 
 /** Persistent mini player: cover, title, chapter, thin progress line, play/pause, +30 s. */
@@ -60,12 +61,12 @@ internal fun MiniPlayer(
     Surface(
         color = colors.sheet,
         contentColor = colors.onSurface,
-        shape = ChapterTheme.shapes.cardGroup,
-        shadowElevation = 6.dp,
+        shape = ChapterTheme.shapes.miniPlayer,
         modifier = modifier
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = ChapterTheme.spacing.miniPlayerInset, vertical = ChapterTheme.spacing.miniPlayerInset)
             .fillMaxWidth()
+            .floatingElevation(ChapterTheme.shapes.miniPlayer)
             .pointerInput(Unit) {
                 // Swipe up → Now Playing; swipe down → hide (when paused).
                 var total = 0f
@@ -99,20 +100,17 @@ internal fun MiniPlayer(
                     }
                 }
                 PlayPauseButton(isPlaying = state.isPlaying, onClick = onPlayPause)
-                IconButton(onClick = onForward) {
+                val haptics = ChapterTheme.haptics
+                IconButton(onClick = { haptics.skip(); onForward() }) {
                     ChapterIconImage(
                         skipForwardIcon(forwardSeconds),
                         contentDescription = pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds),
                     )
                 }
             }
-            LinearProgressIndicator(
+            ChapterMiniProgress(
                 progress = { state.progressFraction },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = colors.accent,
-                trackColor = colors.progressTrack,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
             )
         }
     }
@@ -120,7 +118,8 @@ internal fun MiniPlayer(
 
 @Composable
 internal fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick = onClick, modifier = modifier) {
+    val haptics = ChapterTheme.haptics
+    IconButton(onClick = { if (isPlaying) haptics.pause() else haptics.play(); onClick() }, modifier = modifier) {
         ChapterIconImage(
             icon = if (isPlaying) ChapterIcons.Pause else ChapterIcons.Play,
             contentDescription = stringResource(if (isPlaying) R.string.player_pause else R.string.player_play),

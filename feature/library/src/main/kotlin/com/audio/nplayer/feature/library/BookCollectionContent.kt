@@ -1,5 +1,6 @@
 package com.audio.nplayer.feature.library
 
+import com.audio.nplayer.core.designsystem.theme.ChapterRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,7 +75,7 @@ internal fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Uni
 /** One row of a One UI card group spread over lazy cells (rounded outer corners, inset dividers). */
 @Composable
 internal fun GroupedListCell(index: Int, count: Int, dividerStart: androidx.compose.ui.unit.Dp = 94.dp, content: @Composable () -> Unit) {
-    val r = 26.dp
+    val r = ChapterRadius.xl
     val shape = RoundedCornerShape(
         topStart = if (index == 0) r else 0.dp, topEnd = if (index == 0) r else 0.dp,
         bottomStart = if (index == count - 1) r else 0.dp, bottomEnd = if (index == count - 1) r else 0.dp,

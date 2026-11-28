@@ -179,7 +179,7 @@ internal fun SpeedSheet(current: Float, onDismiss: () -> Unit, onApply: (Float, 
             }
             PillButton(stringResource(R.string.player_speed_this_book), { onApply(speed, SpeedScope.THIS_BOOK) }, Modifier.fillMaxWidth())
             TextButton(onClick = { onApply(speed, SpeedScope.DEFAULT) }) {
-                Text(stringResource(R.string.player_speed_default), color = colors.accent, style = ChapterTheme.typography.label)
+                Text(stringResource(R.string.player_speed_default), color = colors.accentText, style = ChapterTheme.typography.label)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -210,7 +210,7 @@ internal fun BookmarkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, note) }) { Text(stringResource(R.string.player_save), color = ChapterTheme.colors.accent) }
+            TextButton(onClick = { onSave(name, note) }) { Text(stringResource(R.string.player_save), color = ChapterTheme.colors.accentText) }
         },
         dismissButton = {
             Row {

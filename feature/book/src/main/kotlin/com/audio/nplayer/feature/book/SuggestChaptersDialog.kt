@@ -1,5 +1,6 @@
 package com.audio.nplayer.feature.book
 
+import com.audio.nplayer.core.designsystem.component.ChapterLoadingBar
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,7 +43,7 @@ internal fun SuggestChaptersDialog(
                 is SuggestState.Running -> Column {
                     Text(stringResource(R.string.book_suggest_running, (state.progress * 100).toInt()), style = ChapterTheme.typography.body)
                     Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth(), color = ChapterTheme.colors.accent)
+                    ChapterLoadingBar(progress = { state.progress })
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.book_suggest_running_hint), style = ChapterTheme.typography.listSubtitle, color = muted)
                 }
@@ -64,9 +64,9 @@ internal fun SuggestChaptersDialog(
         },
         confirmButton = {
             when (state) {
-                SuggestState.Idle, SuggestState.Failed -> TextButton(onClick = onStart) { Text(stringResource(R.string.book_suggest_start), color = ChapterTheme.colors.accent) }
-                is SuggestState.Ready -> TextButton(onClick = { onApply(state.startsMs) }) { Text(stringResource(R.string.book_suggest_apply), color = ChapterTheme.colors.accent) }
-                is SuggestState.Running -> TextButton(onClick = onDismiss) { Text(stringResource(R.string.book_suggest_hide), color = ChapterTheme.colors.accent) }
+                SuggestState.Idle, SuggestState.Failed -> TextButton(onClick = onStart) { Text(stringResource(R.string.book_suggest_start), color = ChapterTheme.colors.accentText) }
+                is SuggestState.Ready -> TextButton(onClick = { onApply(state.startsMs) }) { Text(stringResource(R.string.book_suggest_apply), color = ChapterTheme.colors.accentText) }
+                is SuggestState.Running -> TextButton(onClick = onDismiss) { Text(stringResource(R.string.book_suggest_hide), color = ChapterTheme.colors.accentText) }
             }
         },
         dismissButton = {

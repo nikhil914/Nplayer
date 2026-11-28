@@ -59,7 +59,7 @@ internal fun <T> RadioDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel), color = ChapterTheme.colors.accent) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel), color = ChapterTheme.colors.accentText) }
         },
     )
 }
