@@ -50,13 +50,14 @@ class ChapterColorsTest {
         assertEquals(4.99f, ChapterContrast.ratio(Color(0xFFB8501F), Color.White), 0.01f)
     }
 
+    // Error roles are left out: the spec deliberately reuses Material's standard reds there.
     @Test
     fun noBaselinePurpleInMaterialScheme() {
         val baselines = listOf(lightColorScheme(), darkColorScheme())
         val baselineColours = baselines.flatMap {
             listOf(it.primary, it.secondary, it.tertiary, it.inversePrimary, it.outline, it.outlineVariant,
                 it.secondaryContainer, it.primaryContainer, it.tertiaryContainer, it.surfaceTint, it.surfaceVariant,
-                it.inverseSurface, it.errorContainer)
+                it.inverseSurface)
         }.toSet()
         variants.forEach { (name, c) ->
             val s = c.toMaterialColorScheme()
@@ -64,7 +65,7 @@ class ChapterColorsTest {
                 "primary" to s.primary, "secondary" to s.secondary, "secondaryContainer" to s.secondaryContainer,
                 "tertiary" to s.tertiary, "tertiaryContainer" to s.tertiaryContainer, "inversePrimary" to s.inversePrimary,
                 "outline" to s.outline, "outlineVariant" to s.outlineVariant, "surfaceVariant" to s.surfaceVariant,
-                "inverseSurface" to s.inverseSurface, "errorContainer" to s.errorContainer,
+                "inverseSurface" to s.inverseSurface,
             )
             roles.forEach { (role, colour) -> assertTrue("$name $role is a Material baseline colour", colour !in baselineColours) }
             assertEquals(Color.Transparent, s.surfaceTint)
