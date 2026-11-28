@@ -121,7 +121,7 @@ internal fun LibraryFoldersScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemoval = null }) {
-                    Text(stringResource(R.string.settings_cancel), color = ChapterTheme.colors.accent)
+                    Text(stringResource(R.string.settings_cancel), color = ChapterTheme.colors.accentText)
                 }
             },
         )

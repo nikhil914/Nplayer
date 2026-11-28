@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.audio.nplayer.core.designsystem.icon.ChapterIcon
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.designsystem.theme.cardContrastBorder
 
 /** Collects the rows of a [CardGroup]; dividers are inserted between rows automatically. */
 class CardGroupScope internal constructor() {
@@ -39,7 +40,7 @@ class CardGroupScope internal constructor() {
 }
 
 /**
- * One UI "card group": an inset, 26 dp-rounded container holding related rows,
+ * One UI "card group": an inset, 24 dp-rounded container holding related rows,
  * optionally preceded by a muted section header.
  */
 @Composable
@@ -56,6 +57,7 @@ fun CardGroup(
             Modifier
                 .fillMaxWidth()
                 .clip(ChapterTheme.shapes.cardGroup)
+                .cardContrastBorder(ChapterTheme.shapes.cardGroup)
                 .background(ChapterTheme.colors.card),
         ) {
             rows.forEachIndexed { index, row ->
@@ -162,13 +164,13 @@ private fun RowLayout(
         horizontalArrangement = Arrangement.Start,
     ) {
         leadingIcon?.let {
-            ChapterIconImage(it, contentDescription = null, tint = colors.accent.copy(alpha = contentAlpha), modifier = Modifier.size(24.dp))
+            ChapterIconImage(it, contentDescription = null, tint = colors.accentText.copy(alpha = contentAlpha), modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(spacing.lg))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = ChapterTheme.typography.listTitle, color = colors.onSurface.copy(alpha = contentAlpha))
             summary?.let {
-                val summaryColor = if (summaryIsValue) colors.accent else colors.onSurfaceMuted
+                val summaryColor = if (summaryIsValue) colors.accentText else colors.onSurfaceMuted
                 Text(it, style = ChapterTheme.typography.listSubtitle, color = summaryColor.copy(alpha = contentAlpha))
             }
         }

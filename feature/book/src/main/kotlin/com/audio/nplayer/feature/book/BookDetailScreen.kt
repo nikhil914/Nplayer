@@ -1,5 +1,7 @@
 package com.audio.nplayer.feature.book
 
+import com.audio.nplayer.core.designsystem.theme.ChapterRadius
+import com.audio.nplayer.core.designsystem.component.ChapterProgressBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -243,7 +244,7 @@ private fun BookActions(book: Book, callbacks: BookDetailCallbacks) {
     )
     Box {
         TopBarAction(ChapterIcons.MoreVert, stringResource(DesignR.string.cd_more_options)) { menu = true }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
             val item = @Composable { label: Int, action: () -> Unit ->
                 DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { menu = false; action() })
             }
@@ -300,16 +301,15 @@ private fun BookHeader(state: BookDetailUiState.Ready, onPlay: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BookCover(book.coverUri, book.title, Modifier.fillMaxWidth(0.62f).aspectRatio(1f))
+        BookCover(book.coverUri, book.title, Modifier.fillMaxWidth(0.62f).aspectRatio(1f), shape = ChapterTheme.shapes.artworkHero)
         Spacer(Modifier.height(10.dp))
         book.author?.let { Text(it, style = ChapterTheme.typography.listTitle, color = colors.onSurface, textAlign = TextAlign.Center) }
         book.narrator?.let { Text(it, style = ChapterTheme.typography.listSubtitle, color = colors.onSurfaceMuted, textAlign = TextAlign.Center) }
         val durationText = formatDuration(book.totalDurationMs)
         if (state.isCurrent && book.totalDurationMs > 0) {
-            LinearProgressIndicator(
+            ChapterProgressBar(
                 progress = { (state.positionMs.toFloat() / book.totalDurationMs).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(0.6f).height(3.dp).padding(top = 4.dp),
-                color = colors.accent, trackColor = colors.progressTrack, drawStopIndicator = {}, gapSize = 0.dp,
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.6f),
             )
             Text(stringResource(R.string.book_progress, formatClock(state.positionMs), formatClock(book.totalDurationMs)), style = ChapterTheme.typography.time, color = colors.onSurfaceMuted)
         } else {
@@ -369,7 +369,7 @@ private fun LazyListScope.bookmarkItems(bookmarks: List<Bookmark>, onBookmark: (
 /** One row of a One UI card group spread across lazy items (rounded outer corners, inset dividers). */
 @Composable
 private fun GroupedRow(index: Int, count: Int, content: @Composable () -> Unit) {
-    val r = 26.dp
+    val r = ChapterRadius.xl
     val shape = RoundedCornerShape(
         topStart = if (index == 0) r else 0.dp, topEnd = if (index == 0) r else 0.dp,
         bottomStart = if (index == count - 1) r else 0.dp, bottomEnd = if (index == count - 1) r else 0.dp,

@@ -126,6 +126,7 @@ internal fun NowPlayingScreen(
     coverModifier: Modifier = Modifier,
 ) {
     val now = state.nowPlaying
+    val haptics = ChapterTheme.haptics
     val cover = rememberCoverColors(now?.coverUri, now?.bookTitle.orEmpty())
     val stage = StageColors(
         content = Color.White,
@@ -207,8 +208,8 @@ internal fun NowPlayingScreen(
                     stage = stage,
                     onSpeed = { showSpeed = true },
                     onSleep = { showSleep = true },
-                    onBookmark = { actions.onAddBookmark(null) },
-                    onBookmarkWithNote = { showBookmarkNote = true },
+                    onBookmark = { haptics.confirm(); actions.onAddBookmark(null) },
+                    onBookmarkWithNote = { haptics.longPress(); showBookmarkNote = true },
                     onChapters = { showChapters = true },
                 )
                 Spacer(Modifier.height(16.dp))
@@ -280,11 +281,11 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
             IconButton(onClick = { menu = true }) {
                 ChapterIconImage(ChapterIcons.MoreVert, contentDescription = stringResource(R.string.cd_player_menu))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
                 val repeat = state.nowPlaying?.repeatChapter == true
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.player_repeat_chapter), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-                    trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
+                    trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accentText) },
                     onClick = { menu = false; actions.onRepeatChapter(!repeat) },
                 )
                 CheckItem(stringResource(R.string.player_show_text), textVisible) { menu = false; actions.onShowText(!textVisible) }
@@ -332,6 +333,7 @@ private fun SwipeableCover(state: PlayerUiState, actions: NowPlayingActions, mod
                     },
                 )
             },
+        shape = ChapterTheme.shapes.artworkHero,
     )
 }
 
@@ -414,11 +416,12 @@ private fun TransportRow(state: PlayerUiState, stage: StageColors, actions: NowP
     val isPlaying = state.nowPlaying?.isPlaying == true
     val backSeconds = (state.skipBackMs / 1_000).toInt()
     val forwardSeconds = (state.skipForwardMs / 1_000).toInt()
+    val haptics = ChapterTheme.haptics
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        TransportButton(ChapterIcons.SkipPrevious, stringResource(R.string.player_previous_chapter), actions.onPreviousChapter)
-        TransportButton(skipBackIcon(backSeconds), pluralStringResource(R.plurals.player_rewind_seconds, backSeconds, backSeconds), actions.onSkipBack)
+        TransportButton(ChapterIcons.SkipPrevious, stringResource(R.string.player_previous_chapter), { haptics.skip(); actions.onPreviousChapter() })
+        TransportButton(skipBackIcon(backSeconds), pluralStringResource(R.plurals.player_rewind_seconds, backSeconds, backSeconds), { haptics.skip(); actions.onSkipBack() })
         FilledIconButton(
-            onClick = actions.onPlayPause,
+            onClick = { if (isPlaying) haptics.pause() else haptics.play(); actions.onPlayPause() },
             modifier = Modifier.size(76.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = stage.content, contentColor = stage.playIcon),
         ) {
@@ -428,8 +431,8 @@ private fun TransportRow(state: PlayerUiState, stage: StageColors, actions: NowP
                 modifier = Modifier.size(40.dp),
             )
         }
-        TransportButton(skipForwardIcon(forwardSeconds), pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds), actions.onSkipForward)
-        TransportButton(ChapterIcons.SkipNext, stringResource(R.string.player_next_chapter), actions.onNextChapter)
+        TransportButton(skipForwardIcon(forwardSeconds), pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds), { haptics.skip(); actions.onSkipForward() })
+        TransportButton(ChapterIcons.SkipNext, stringResource(R.string.player_next_chapter), { haptics.skip(); actions.onNextChapter() })
     }
 }
 
@@ -479,7 +482,7 @@ private fun SecondaryRow(
 private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label, style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-        trailingIcon = { if (checked) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accent) },
+        trailingIcon = { if (checked) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accentText) },
         onClick = onClick,
         modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
     )

@@ -39,7 +39,7 @@ internal fun HiddenBooksRoute(onBack: () -> Unit, viewModel: HiddenBooksViewMode
                             ListRow(title = book.title, summary = book.author) {
                                 Spacer(Modifier.width(8.dp))
                                 TextButton(onClick = { viewModel.unhide(book.id) }) {
-                                    Text(stringResource(R.string.settings_unhide), color = ChapterTheme.colors.accent)
+                                    Text(stringResource(R.string.settings_unhide), color = ChapterTheme.colors.accentText)
                                 }
                             }
                         }

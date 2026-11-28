@@ -153,7 +153,7 @@ private fun RecentSearches(recent: List<String>, callbacks: SearchCallbacks) {
         item("recent_header") {
             Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SectionHeader(stringResource(R.string.search_recent), Modifier.weight(1f).padding(start = ChapterTheme.spacing.gutter))
-                TextButton(onClick = callbacks.onClearRecent) { Text(stringResource(R.string.search_clear_recent), color = ChapterTheme.colors.accent) }
+                TextButton(onClick = callbacks.onClearRecent) { Text(stringResource(R.string.search_clear_recent), color = ChapterTheme.colors.accentText) }
             }
         }
         itemsIndexed(recent, key = { _, q -> "recent_$q" }) { index, q ->
@@ -212,7 +212,7 @@ private fun GroupResult(index: Int, count: Int, group: BookGroup, callbacks: Sea
 @Composable
 private fun ChapterResult(hit: ChapterHit, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ChapterIconImage(ChapterIcons.Play, contentDescription = null, tint = ChapterTheme.colors.accent)
+        ChapterIconImage(ChapterIcons.Play, contentDescription = null, tint = ChapterTheme.colors.accentText)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.chapterTitle, style = ChapterTheme.typography.listTitle, color = ChapterTheme.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)

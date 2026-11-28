@@ -101,7 +101,7 @@ internal fun SleepTimerSheet(
             }
             PillButton(stringResource(R.string.sleep_end_of_chapter), { actions.onEndOfChapter(); onDismiss() }, Modifier.fillMaxWidth())
             TextButton(onClick = { custom = true }) {
-                Text(stringResource(R.string.sleep_custom), color = colors.accent, style = ChapterTheme.typography.label)
+                Text(stringResource(R.string.sleep_custom), color = colors.accentText, style = ChapterTheme.typography.label)
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -136,7 +136,7 @@ private fun ActiveTimer(state: SleepTimerState, actions: SleepTimerActions, onDi
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state is SleepTimerState.Countdown) {
             TextButton(onClick = { actions.onExtend(); onDismiss() }) {
-                Text(stringResource(R.string.sleep_restart), color = colors.accent, style = ChapterTheme.typography.label)
+                Text(stringResource(R.string.sleep_restart), color = colors.accentText, style = ChapterTheme.typography.label)
             }
         }
         TextButton(onClick = { actions.onCancel(); onDismiss() }) {

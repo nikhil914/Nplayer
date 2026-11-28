@@ -31,7 +31,7 @@ internal fun ManageTabsRoute(onBack: () -> Unit, viewModel: ManageTabsViewModel 
     LargeTitleScaffold(
         title = stringResource(R.string.tabs_title),
         onNavigateUp = onBack,
-        actions = { TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.tabs_reset), color = ChapterTheme.colors.accent) } },
+        actions = { TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.tabs_reset), color = ChapterTheme.colors.accentText) } },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
             item("tabs") {

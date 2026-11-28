@@ -59,7 +59,7 @@ fun ChapterListRow(
         Text(
             text = number.toString(),
             style = ChapterTheme.typography.time,
-            color = if (isCurrent) colors.accent else colors.onSurfaceMuted,
+            color = if (isCurrent) colors.accentText else colors.onSurfaceMuted,
             modifier = Modifier.widthIn(min = 28.dp),
         )
         Spacer(Modifier.width(12.dp))
@@ -76,6 +76,6 @@ fun ChapterListRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(trailing, style = ChapterTheme.typography.time, color = if (isCurrent) colors.accent else colors.onSurfaceMuted)
+        Text(trailing, style = ChapterTheme.typography.time, color = if (isCurrent) colors.accentText else colors.onSurfaceMuted)
     }
 }

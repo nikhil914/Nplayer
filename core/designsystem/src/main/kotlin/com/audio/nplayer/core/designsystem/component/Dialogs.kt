@@ -53,7 +53,7 @@ fun ChoiceDialog(
             }
         },
         confirmButton = {
-            if (extraActionText != null) TextButton(onClick = onExtraAction) { Text(extraActionText, color = ChapterTheme.colors.accent) }
+            if (extraActionText != null) TextButton(onClick = onExtraAction) { Text(extraActionText, color = ChapterTheme.colors.accentText) }
         },
         dismissButton = { CancelButton(onDismiss) },
     )
@@ -83,11 +83,11 @@ fun TextInputDialog(
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
                 label = { Text(label) },
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accent, cursorColor = ChapterTheme.colors.accent),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accentText, cursorColor = ChapterTheme.colors.accent),
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) { Text(confirmText, color = ChapterTheme.colors.accent) }
+            TextButton(onClick = { onConfirm(value.trim()) }, enabled = value.isNotBlank()) { Text(confirmText, color = ChapterTheme.colors.accentText) }
         },
         dismissButton = { CancelButton(onDismiss) },
     )
@@ -111,7 +111,7 @@ fun ConfirmDialog(
         text = { Text(body, style = ChapterTheme.typography.body) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(confirmText, color = if (destructive) ChapterTheme.colors.error else ChapterTheme.colors.accent)
+                Text(confirmText, color = if (destructive) ChapterTheme.colors.error else ChapterTheme.colors.accentText)
             }
         },
         dismissButton = { CancelButton(onDismiss) },

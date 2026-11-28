@@ -44,7 +44,7 @@ internal fun BookListRoute(onBack: () -> Unit, onOpenBook: (Long) -> Unit, viewM
             if (state.isCollection) {
                 Box {
                     TopBarAction(ChapterIcons.MoreVert, stringResource(DesignR.string.cd_more_options)) { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.library_rename_collection)) }, onClick = { menu = false; renaming = true })
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.library_delete_collection), color = ChapterTheme.colors.error) },

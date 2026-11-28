@@ -67,6 +67,9 @@ jobs:
             --notes "Auto-built from $GITHUB_SHA: $SUBJECT"
 
       # ---- Full checks ----
+      - name: Design-system rule — accent text uses accentText
+        run: bash scripts/check-accent-text.sh
+
       - name: Release build, unit tests, lint
         run: ./gradlew assembleRelease testDebugUnitTest :core:model:test lintDebug assembleDebugAndroidTest
 
@@ -137,4 +140,5 @@ jobs:
           path: |
             **/build/reports/androidTests/
             **/build/outputs/androidTest-results/
+            **/build/outputs/connected_android_test_additional_output/
             logcat.txt

@@ -79,7 +79,7 @@ internal fun EditBookScreen(
         navigationLabel = stringResource(R.string.edit_cancel),
         actions = {
             TextButton(onClick = onSave, enabled = state.loaded && state.fields.isValid && !state.saving) {
-                Text(stringResource(R.string.edit_save), color = ChapterTheme.colors.accent)
+                Text(stringResource(R.string.edit_save), color = ChapterTheme.colors.accentText)
             }
         },
     ) { padding ->
@@ -98,7 +98,7 @@ internal fun EditBookScreen(
 private fun CoverEditor(state: EditBookUiState, onPickFromGallery: () -> Unit, onPickFolderImage: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         BookCover(state.coverUri, state.coverTitle, Modifier.size(180.dp))
-        TextButton(onClick = onPickFromGallery) { Text(stringResource(R.string.edit_cover_gallery), color = ChapterTheme.colors.accent) }
+        TextButton(onClick = onPickFromGallery) { Text(stringResource(R.string.edit_cover_gallery), color = ChapterTheme.colors.accentText) }
     }
     if (state.folderImages.isEmpty()) return
     SectionHeader(stringResource(R.string.edit_cover_folder), Modifier.padding(start = 16.dp))
@@ -152,7 +152,7 @@ private fun EditField(
         isError = isError,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = keyboardType),
         shape = ChapterTheme.shapes.artworkSmall,
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.accent, focusedLabelColor = colors.accent, cursorColor = colors.accent),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.accent, focusedLabelColor = colors.accentText, cursorColor = colors.accent),
         modifier = Modifier.fillMaxWidth(),
     )
 }

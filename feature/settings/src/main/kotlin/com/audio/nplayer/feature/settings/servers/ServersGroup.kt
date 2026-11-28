@@ -1,12 +1,12 @@
 package com.audio.nplayer.feature.settings.servers
 
+import com.audio.nplayer.core.designsystem.component.ChapterLoadingBar
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -114,7 +114,7 @@ private fun AddServerDialog(viewModel: ServersViewModel, onClose: () -> Unit) {
                 Field(password, { password = it }, stringResource(R.string.servers_password), KeyboardOptions(keyboardType = KeyboardType.Password), secret = true)
                 Spacer(Modifier.height(8.dp))
                 when (val s = state) {
-                    SignInState.Working -> LinearProgressIndicator(color = ChapterTheme.colors.accent)
+                    SignInState.Working -> ChapterLoadingBar()
                     is SignInState.Error -> Text(errorText(s.result), color = ChapterTheme.colors.error, style = ChapterTheme.typography.listSubtitle)
                     else -> Text(stringResource(R.string.servers_url_hint), color = ChapterTheme.colors.onSurfaceMuted, style = ChapterTheme.typography.listSubtitle)
                 }
@@ -122,7 +122,7 @@ private fun AddServerDialog(viewModel: ServersViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = { viewModel.addServer(chosen, url, user.trim(), password) }, enabled = !working && url.isNotBlank() && user.isNotBlank()) {
-                Text(stringResource(R.string.servers_sign_in), color = ChapterTheme.colors.accent)
+                Text(stringResource(R.string.servers_sign_in), color = ChapterTheme.colors.accentText)
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.servers_cancel), color = ChapterTheme.colors.onSurfaceMuted) } },
@@ -138,7 +138,7 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, keyb
         label = { Text(label) },
         keyboardOptions = keyboard,
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accent, cursorColor = ChapterTheme.colors.accent),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accentText, cursorColor = ChapterTheme.colors.accent),
     )
 }
 

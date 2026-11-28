@@ -349,11 +349,11 @@ private fun SortRow(prefs: LibraryPrefs, onSort: (LibrarySort) -> Unit, onToggle
                     Text(stringResource(prefs.sort.labelRes), style = ChapterTheme.typography.label)
                 }
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
                 LibrarySort.entries.forEach { sort ->
                     DropdownMenuItem(
                         text = { Text(stringResource(sort.labelRes), style = ChapterTheme.typography.body) },
-                        trailingIcon = { if (sort == prefs.sort) ChapterIconImage(ChapterIcons.Check, null, tint = ChapterTheme.colors.accent) },
+                        trailingIcon = { if (sort == prefs.sort) ChapterIconImage(ChapterIcons.Check, null, tint = ChapterTheme.colors.accentText) },
                         onClick = { open = false; onSort(sort) },
                     )
                 }
@@ -582,7 +582,7 @@ private fun LibraryOverflowMenu(onAddFolder: () -> Unit, onRescan: () -> Unit, o
     var expanded by rememberSaveable { mutableStateOf(false) }
     Box {
         TopBarAction(ChapterIcons.MoreVert, stringResource(DesignR.string.cd_more_options)) { expanded = true }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = ChapterTheme.shapes.dialog, containerColor = ChapterTheme.colors.sheet) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
             MenuItem(R.string.library_menu_add_folder) { expanded = false; onAddFolder() }
             MenuItem(R.string.library_menu_rescan) { expanded = false; onRescan() }
             MenuItem(R.string.library_menu_settings) { expanded = false; onOpenSettings() }
