@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         keepResumeShortcutCurrent()
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val youNeedsAttention by viewModel.youNeedsAttention.collectAsStateWithLifecycle()
             val ready = state as? MainUiState.Ready ?: return@setContent
             val dark = ready.display.isDark()
             SystemBarsEffect(dark)
@@ -45,7 +46,11 @@ class MainActivity : ComponentActivity() {
                 trueBlack = ready.display.trueBlack,
                 dynamicColor = ready.display.dynamicColor,
             ) {
-                ChapterApp(onboardingCompleted = ready.onboardingCompleted)
+                ChapterApp(
+                    onboardingCompleted = ready.onboardingCompleted,
+                    openOnLibrary = ready.display.openOnLibrary,
+                    youNeedsAttention = youNeedsAttention,
+                )
             }
         }
     }

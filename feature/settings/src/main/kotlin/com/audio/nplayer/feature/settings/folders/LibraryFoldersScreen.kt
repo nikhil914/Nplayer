@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
@@ -68,7 +69,7 @@ internal fun LibraryFoldersScreen(
     onDeviceStorage: (Boolean) -> Unit,
 ) {
     var pendingRemoval by remember { mutableStateOf<LibraryRoot?>(null) }
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val bottom = bottomContentPadding(extra = 0.dp)
 
     LargeTitleScaffold(title = stringResource(R.string.folders_title), onNavigateUp = onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 24.dp)) {

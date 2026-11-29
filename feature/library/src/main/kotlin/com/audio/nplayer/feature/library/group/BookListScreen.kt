@@ -38,7 +38,7 @@ internal fun BookListRoute(onBack: () -> Unit, onOpenBook: (Long) -> Unit, viewM
     var renaming by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     LargeTitleScaffold(
-        title = state.title,
+        title = if (state.isFavourites) stringResource(R.string.library_favourites_shelf) else state.title,
         onNavigateUp = onBack,
         actions = {
             if (state.isCollection) {

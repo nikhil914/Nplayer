@@ -24,6 +24,8 @@ interface LibraryRepository {
     /** Chapters on the global timeline, in order (embedded chapters, or one per file). */
     fun observeChapters(bookId: Long): Flow<List<Chapter>>
     fun observeBookmarks(bookId: Long): Flow<List<Bookmark>>
+    /** Every bookmark across books, newest first. Default empty so test fakes need not implement it. */
+    val allBookmarks: Flow<List<Bookmark>> get() = kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun updateBookmark(id: Long, title: String?, note: String?)
     suspend fun deleteBookmark(id: Long)
     /** Book N+1 of the same series, for "Up next" when a book ends (null without series tags). */
@@ -54,6 +56,9 @@ internal class RoomLibraryRepository @Inject constructor(
 
     override fun observeBookmarks(bookId: Long): Flow<List<Bookmark>> =
         bookmarkDao.observeForBook(bookId).map { rows -> rows.map { it.toModel() } }.distinctUntilChanged()
+
+    override val allBookmarks: Flow<List<Bookmark>> =
+        bookmarkDao.observeAll().map { rows -> rows.map { it.toModel() } }.distinctUntilChanged()
 
     override suspend fun updateBookmark(id: Long, title: String?, note: String?) =
         bookmarkDao.update(id, title?.takeIf { it.isNotBlank() }, note?.takeIf { it.isNotBlank() })

@@ -107,7 +107,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `tabs editor keeps Books first and visible`() {
-        val tabs = LibraryTab.Default
+        val tabs = LibraryTab.Legacy
         assertEquals(tabs, TabsEditor.setVisible(tabs, LibraryTab.BOOKS, false))
         assertEquals(tabs, TabsEditor.move(tabs, LibraryTab.AUTHORS, -1))
         val hidden = TabsEditor.setVisible(tabs, LibraryTab.GENRES, false)

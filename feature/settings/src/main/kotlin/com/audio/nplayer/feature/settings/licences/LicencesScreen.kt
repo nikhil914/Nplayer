@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
@@ -34,7 +35,7 @@ private const val APACHE = "Apache License 2.0"
 @Composable
 internal fun LicencesRoute(onBack: () -> Unit) {
     LargeTitleScaffold(title = stringResource(R.string.settings_licences), onNavigateUp = onBack) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottomContentPadding())) {
             item("notices") {
                 CardGroup {
                     Notices.forEach { n -> row { ListRow(title = n.name, summary = n.licence) } }

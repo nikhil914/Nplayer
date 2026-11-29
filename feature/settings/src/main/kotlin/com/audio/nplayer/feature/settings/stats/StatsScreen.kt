@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.EmptyState
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
@@ -55,7 +56,7 @@ internal fun StatsRoute(onBack: () -> Unit, viewModel: StatsViewModel = hiltView
 @Composable
 internal fun StatsScreen(state: StatsUiState, onBack: () -> Unit) {
     LargeTitleScaffold(title = stringResource(R.string.settings_stats), onNavigateUp = onBack) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottomContentPadding())) {
             val stats = state.stats ?: return@LazyColumn
             if (stats.isEmpty) {
                 item("empty") { EmptyState(icon = ChapterIcons.Stats, title = stringResource(R.string.stats_empty_title), body = stringResource(R.string.stats_empty_body)) }

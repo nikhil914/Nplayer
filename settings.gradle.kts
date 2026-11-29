@@ -38,6 +38,7 @@ include(":core:designsystem")
 include(":core:transcript")
 include(":core:remote")
 
+include(":feature:home")
 include(":feature:library")
 include(":feature:book")
 include(":feature:player")

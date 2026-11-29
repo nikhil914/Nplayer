@@ -39,7 +39,7 @@ class LibraryViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, FakeRepository(books), actions, scanner, roots, FakeFiles(deletable = setOf(1)), settings, player)
+    private fun vm(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, FakeRepository(books), actions, scanner, roots, FakeFiles(deletable = setOf(1)), settings, player, { error("no server sync in unit tests") })
 
     @Test
     fun `defaults to the Books tab`() = runTest(dispatcher) {

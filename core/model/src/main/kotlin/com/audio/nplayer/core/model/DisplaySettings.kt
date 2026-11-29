@@ -9,4 +9,6 @@ data class DisplaySettings(
     val dynamicColor: Boolean = false,
     /** Now Playing background: flat black instead of the cover-colour gradient. */
     val blackStage: Boolean = false,
+    /** "Open app on: Library" instead of Home (redesign N2). */
+    val openOnLibrary: Boolean = false,
 )

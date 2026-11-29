@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Home</string>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <plurals name="home_subtitle_in_progress">
+        <item quantity="one">%1$d book in progress</item>
+        <item quantity="other">%1$d books in progress</item>
+    </plurals>
+    <string name="home_subtitle_week">%1$s this week</string>
+    <string name="home_subtitle_join">%1$s · %2$s</string>
+
+    <string name="home_menu_add_books">Add books</string>
+    <string name="home_menu_rescan">Rescan library</string>
+    <string name="home_menu_edit">Edit Home</string>
+
+    <string name="home_start_listening">Start listening</string>
+    <string name="home_chapter_line">Ch %1$d · %2$s</string>
+    <string name="home_percent">%1$d %%</string>
+    <string name="home_speed">%1$s×</string>
+    <string name="home_action_resume">Resume</string>
+    <string name="home_action_pause">Pause</string>
+    <string name="home_action_play">Play</string>
+    <string name="home_action_start_again">Start again</string>
+    <string name="home_action_try_again">Try again</string>
+    <string name="home_sleep_resume">Resume with sleep timer, %1$d minutes</string>
+    <string name="home_sleep_running">Sleep timer, %1$d minutes left. Open player</string>
+    <string name="home_sleep_end_of_chapter">Sleep timer at end of chapter. Open player</string>
+    <string name="home_sleep_minutes">%1$dm</string>
+    <string name="home_sleep_end">End</string>
+    <string name="home_open_player">Open player</string>
+
+    <string name="home_caught_up_title">You\'re all caught up</string>
+    <string name="home_caught_up_body">Every book in your library is finished.</string>
+    <string name="home_browse_library">Browse library</string>
+
+    <string name="home_empty_title">Add your first book</string>
+    <string name="home_empty_body">Pick a folder with audiobooks, or connect your home server.</string>
+    <string name="home_empty_add_folder">Add folder</string>
+
+    <string name="home_section_in_progress">Also in progress</string>
+    <string name="home_section_series">Next in your series</string>
+    <string name="home_section_recent">Recently added</string>
+    <string name="home_section_bookmarks">Recent bookmarks</string>
+    <string name="home_series_position">Book %1$d of %2$d</string>
+    <string name="home_bookmark_untitled">Bookmark</string>
+    <string name="home_bookmark_where">%1$s · %2$s</string>
+    <string name="home_menu_book_detail">Book details</string>
+    <string name="home_menu_mark_finished">Mark finished</string>
+
+    <plurals name="home_notice_scanning">
+        <item quantity="one">Looking for books… %1$d found so far</item>
+        <item quantity="other">Looking for books… %1$d found so far</item>
+    </plurals>
+    <string name="home_notice_scan_failed">Couldn\'t finish looking for books</string>
+    <string name="home_notice_sync_failed">Couldn\'t sync with %1$s</string>
+    <string name="home_notice_try_again">Try again</string>
+
+    <string name="home_edit_title">Edit Home</string>
+    <string name="home_edit_note">Choose which sections show below the book you\'re listening to.</string>
+</resources>
