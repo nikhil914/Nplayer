@@ -59,7 +59,8 @@ class LibraryFiltersTest {
         harbourLights().assertIsDisplayed()
 
         rule.onNodeWithTag(BOOK_COLLECTION_TAG).performScrollToIndex(0)
-        rule.onNodeWithText("In progress").performClick()
+        // The chip carries a count ("In progress · 2") once any book is in progress.
+        rule.onNodeWithText("In progress", substring = true).performClick()
         rule.waitForIdle()
         assertEquals(LibraryFilter.IN_PROGRESS, state.prefs.filter)
         harbourLights().assertDoesNotExist()

@@ -14,6 +14,10 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmark ORDER BY book_id, global_position_ms")
     suspend fun getAll(): List<BookmarkEntity>
 
+    /** Every bookmark, newest first (Bookmarks & notes, Home › Recent bookmarks). */
+    @Query("SELECT * FROM bookmark ORDER BY created_at DESC")
+    fun observeAll(): Flow<List<BookmarkEntity>>
+
     @Insert
     suspend fun insert(bookmark: BookmarkEntity): Long
 

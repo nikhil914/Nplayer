@@ -17,7 +17,7 @@
     <string name="book_menu_mark_finished">Mark as finished</string>
     <string name="book_menu_mark_unfinished">Mark as unfinished</string>
     <string name="book_menu_reset">Reset progress</string>
-    <string name="book_menu_add_to_collection">Add to collection</string>
+    <string name="book_menu_add_to_collection">Add to shelf</string>
     <string name="book_menu_hide">Hide</string>
     <string name="book_reset_title">Reset progress?</string>
     <string name="book_reset_body">The book goes back to the beginning and is marked as not started. Bookmarks are kept.</string>
@@ -25,9 +25,9 @@
     <string name="book_progress_reset">Progress reset</string>
     <string name="book_hide_title">Hide this book?</string>
     <string name="book_hide_body">Hidden books leave the library but their files stay on your device. You can unhide them in Settings.</string>
-    <string name="book_new_collection">New collection</string>
+    <string name="book_new_collection">New shelf</string>
     <string name="book_collection_name">Name</string>
-    <string name="book_added_to_collection">Added to collection</string>
+    <string name="book_added_to_collection">Added to shelf</string>
     <string name="book_series_index">Book %1$s of %2$s</string>
     <string name="book_description_toggle">Show more or less</string>
     <string name="edit_title">Edit details</string>

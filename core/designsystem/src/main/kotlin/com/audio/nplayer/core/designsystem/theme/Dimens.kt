@@ -154,8 +154,14 @@ data class ChapterSpacing(
     val miniPlayerHeight: Dp = 64.dp,
     /** Mini player inset from the screen sides and the bar below it. */
     val miniPlayerInset: Dp = 8.dp,
-    /** Fraction of the window height used by an expanded large title. */
-    val largeTitleFraction: Float = 0.40f,
+    /** Fraction of the window height used by an expanded large title on pushed screens (A4 #1). */
+    val largeTitleFraction: Float = 0.36f,
+    /** Tab roots (Home, Library, Search, You) use a shorter title: the bottom chrome already takes room. */
+    val largeTitleFractionRoot: Float = 0.32f,
+    /** Bottom navigation bar content height (above the system inset). */
+    val bottomBarHeight: Dp = 64.dp,
+    /** Navigation rail width on wide or short windows. */
+    val railWidth: Dp = 80.dp,
 )
 
 /**

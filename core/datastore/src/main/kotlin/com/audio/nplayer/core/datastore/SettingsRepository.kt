@@ -30,6 +30,16 @@ interface SettingsRepository {
     suspend fun setDynamicColor(enabled: Boolean)
     /** "Now Playing background: Black". Default no-op so test fakes need not implement it. */
     suspend fun setBlackStage(enabled: Boolean) {}
+    /** "Open app on: Library". Default no-op so test fakes need not implement it. */
+    suspend fun setOpenOnLibrary(enabled: Boolean) {}
+
+    /** Home sections switched off in Edit Home, by section name. */
+    val homeHiddenSections: Flow<Set<String>> get() = kotlinx.coroutines.flow.flowOf(emptySet())
+    suspend fun setHomeSectionVisible(section: String, visible: Boolean) {}
+
+    /** Library › People shows narrators instead of authors. */
+    val peopleShowsNarrators: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
+    suspend fun setPeopleShowsNarrators(narrators: Boolean) {}
 
     /** Now Playing speed memory: last speed other than 1× and the preferred scope of a change. */
     val speedMemory: Flow<SpeedMemory> get() = kotlinx.coroutines.flow.flowOf(SpeedMemory())

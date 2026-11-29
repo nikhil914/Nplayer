@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
@@ -33,7 +34,7 @@ internal fun ManageTabsRoute(onBack: () -> Unit, viewModel: ManageTabsViewModel 
         onNavigateUp = onBack,
         actions = { TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.tabs_reset), color = ChapterTheme.colors.accentText) } },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottomContentPadding())) {
             item("tabs") {
                 CardGroup {
                     rows.forEachIndexed { index, row ->
@@ -79,6 +80,7 @@ private val LibraryTab.labelRes: Int
         LibraryTab.AUTHORS -> R.string.tabs_authors
         LibraryTab.NARRATORS -> R.string.tabs_narrators
         LibraryTab.SERIES -> R.string.tabs_series
+        LibraryTab.PEOPLE -> R.string.tabs_people
         LibraryTab.GENRES -> R.string.tabs_genres
         LibraryTab.FOLDERS -> R.string.tabs_folders
         LibraryTab.COLLECTIONS -> R.string.tabs_collections

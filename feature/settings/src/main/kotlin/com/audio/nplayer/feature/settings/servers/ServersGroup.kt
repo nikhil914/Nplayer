@@ -36,10 +36,14 @@ import com.audio.nplayer.feature.settings.RadioDialog
 
 /** Settings → Home servers: signed-in Jellyfin / Audiobookshelf servers, add, sync, sign out. */
 @Composable
-internal fun ServersGroup(viewModel: ServersViewModel = hiltViewModel()) {
+internal fun ServersGroup(
+    /** Opens the add-server dialog on first composition ("Connect a home server"). */
+    startAdding: Boolean = false,
+    viewModel: ServersViewModel = hiltViewModel(),
+) {
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val syncing by viewModel.syncing.collectAsStateWithLifecycle()
-    var adding by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(startAdding) }
     var removingId by rememberSaveable { mutableStateOf<Long?>(null) }
     CardGroup(header = stringResource(R.string.settings_section_servers)) {
         servers.forEach { s ->

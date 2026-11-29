@@ -50,7 +50,7 @@
     <string name="settings_dynamic_color_summary">Use colours from your wallpaper</string>
 
     <string name="settings_export">Export backup</string>
-    <string name="settings_export_summary">Progress, bookmarks, collections and settings as a JSON file</string>
+    <string name="settings_export_summary">Progress, bookmarks, shelves and settings as a JSON file</string>
     <string name="settings_stats">Listening stats</string>
 
     <string name="settings_version">Version</string>
@@ -94,14 +94,14 @@
     <string name="tabs_series">Series</string>
     <string name="tabs_genres">Genres</string>
     <string name="tabs_folders">Folders</string>
-    <string name="tabs_collections">Collections</string>
+    <string name="tabs_collections">Shelves</string>
     <string name="tabs_files">Files</string>
     <string name="settings_external_start">Allow external devices to start playback</string>
     <string name="settings_external_start_summary">When off, Bluetooth devices and other apps can still pause and skip, but can\'t start playback, for example a car stereo when it connects</string>
     <string name="settings_import">Import backup</string>
     <string name="settings_import_summary">Restore from a file exported by this app</string>
     <string name="settings_import_title">Import backup?</string>
-    <string name="settings_import_body">Progress, bookmarks, collections and settings are restored for books already in your library. Progress of matching books is replaced; existing bookmarks and collections are kept.</string>
+    <string name="settings_import_body">Progress, bookmarks, shelves and settings are restored for books already in your library. Progress of matching books is replaced; existing bookmarks and shelves are kept.</string>
     <string name="settings_import_choose">Choose file</string>
     <string name="settings_export_done">Backup saved</string>
     <plurals name="settings_import_done">
@@ -198,4 +198,32 @@
     <string name="servers_remove_title">Sign out of %1$s?</string>
     <string name="servers_remove_body">Its books leave your library on this phone. Your progress stays on the server.</string>
     <string name="servers_remove">Sign out</string>
+
+    <!-- You tab (redesign Phase 3) -->
+    <string name="tabs_people">People</string>
+    <string name="you_title">You</string>
+    <string name="you_this_week">This week</string>
+    <string name="you_week_none">Nothing yet</string>
+    <string name="you_week_cd">This week %1$s, streak %2$s. Opens listening stats</string>
+    <string name="you_bookmarks">Bookmarks &amp; notes</string>
+    <string name="you_bookmarks_empty">Saved moments from your books</string>
+    <plurals name="you_bookmarks_count">
+        <item quantity="one">%d bookmark</item>
+        <item quantity="other">%d bookmarks</item>
+    </plurals>
+    <string name="settings_open_on_library">Open app on Library</string>
+    <string name="settings_open_on_library_summary">Start on your Library instead of Home</string>
+    <string name="bookmarks_search">Search bookmarks and notes</string>
+    <string name="bookmarks_clear_search">Clear search</string>
+    <string name="bookmarks_filter_all">All</string>
+    <string name="bookmarks_filter_notes">With notes</string>
+    <string name="bookmarks_filter_this_book">This book</string>
+    <string name="bookmarks_empty_title">No bookmarks yet</string>
+    <string name="bookmarks_empty_body">Tap the bookmark button while listening to save a moment. Add a note to remember why.</string>
+    <string name="bookmarks_no_match">No bookmarks match</string>
+    <string name="bookmarks_open_book">Open book</string>
+    <string name="bookmarks_delete">Delete bookmark</string>
+    <string name="bookmarks_deleted">Bookmark deleted</string>
+    <string name="bookmarks_undo">Undo</string>
+    <string name="bookmarks_export">Share bookmarks as text</string>
 </resources>

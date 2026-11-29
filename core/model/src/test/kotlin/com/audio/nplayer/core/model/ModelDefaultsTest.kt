@@ -17,7 +17,7 @@ class ModelDefaultsTest {
     @Test
     fun `library tabs default to spec order`() {
         assertEquals(
-            listOf("BOOKS", "AUTHORS", "NARRATORS", "SERIES", "GENRES", "FOLDERS", "COLLECTIONS", "FILES"),
+            listOf("BOOKS", "SERIES", "PEOPLE", "COLLECTIONS"),
             LibraryTab.Default.map { it.name },
         )
     }

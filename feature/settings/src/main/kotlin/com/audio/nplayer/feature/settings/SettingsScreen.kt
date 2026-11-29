@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
 import com.audio.nplayer.core.designsystem.component.ConfirmDialog
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
@@ -58,6 +59,7 @@ internal class SettingsCallbacks(
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onTrueBlack: (Boolean) -> Unit = {},
     val onBlackStage: (Boolean) -> Unit = {},
+    val onOpenOnLibrary: (Boolean) -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
     val onDefaultSpeed: (Float) -> Unit = {},
     val onSkipBack: (Long) -> Unit = {},
@@ -122,6 +124,7 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onThemeMode = viewModel::setThemeMode,
             onTrueBlack = viewModel::setTrueBlack,
             onBlackStage = viewModel::setBlackStage,
+            onOpenOnLibrary = viewModel::setOpenOnLibrary,
             onDynamicColor = viewModel::setDynamicColor,
             onDefaultSpeed = viewModel::setDefaultSpeed,
             onSkipBack = viewModel::setSkipBack,
@@ -204,7 +207,7 @@ internal fun SettingsScreen(
 ) {
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val open = { d: SettingsDialog -> dialog = d }
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val bottom = bottomContentPadding(extra = 0.dp)
 
     LargeTitleScaffold(
         title = stringResource(R.string.settings_title),
@@ -368,6 +371,14 @@ private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, o
                 onCheckedChange = callbacks.onBlackStage,
             )
         }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_open_on_library),
+                summary = stringResource(R.string.settings_open_on_library_summary),
+                checked = display.openOnLibrary,
+                onCheckedChange = callbacks.onOpenOnLibrary,
+            )
+        }
     }
 }
 
@@ -394,7 +405,6 @@ private fun DataGroup(state: SettingsUiState, navigation: SettingsNavigation, ca
         }
         row { ListRow(stringResource(R.string.settings_export), summary = stringResource(R.string.settings_export_summary), onClick = callbacks.onExport) }
         row { ListRow(stringResource(R.string.settings_import), summary = stringResource(R.string.settings_import_summary), onClick = callbacks.onImport) }
-        row { ListRow(stringResource(R.string.settings_stats), summary = stringResource(R.string.settings_stats_summary), onClick = navigation.onOpenStats) }
     }
 }
 

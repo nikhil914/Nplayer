@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +42,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.audio.nplayer.core.designsystem.component.CoverTransition
+import com.audio.nplayer.core.designsystem.component.LocalAppChrome
 import com.audio.nplayer.core.designsystem.component.LocalCoverTransition
 import com.audio.nplayer.core.designsystem.component.coverKey
 import com.audio.nplayer.core.designsystem.component.formatClock
@@ -66,6 +69,10 @@ import kotlin.math.roundToInt
 fun PlayerHost(
     onOpenBook: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Bottom bar height above the system inset; the mini player floats above it. */
+    bottomBarHeight: Dp = 0.dp,
+    /** Navigation rail width at the start edge; the mini player stays clear of it. */
+    startInset: Dp = 0.dp,
     viewModel: PlayerViewModel = hiltViewModel(),
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -81,6 +88,18 @@ fun PlayerHost(
     val expandedNow by rememberUpdatedState(expanded)
     val resources = LocalResources.current
     val now = state.nowPlaying
+    val chrome = LocalAppChrome.current
+    SideEffect { chrome.openNowPlaying = { if (state.nowPlaying != null) expanded = true } }
+    val miniVisible = now != null && miniHiddenForBook != now.bookId && !chrome.isMiniPlayerHidden
+    val spacing = ChapterTheme.spacing
+    val chromeHeight = bottomBarHeight + if (miniVisible) spacing.miniPlayerHeight + spacing.miniPlayerInset * 2 else 0.dp
+    SideEffect {
+        chrome.bottomChromeHeight = chromeHeight
+        chrome.startChromeWidth = startInset
+    }
+    // Keeps the last book on screen while the mini player slides away.
+    val lastNow = remember { mutableStateOf(now) }
+    SideEffect { if (now != null) lastNow.value = now }
 
     // A swiped-away mini player comes back as soon as playback starts again.
     LaunchedEffect(now?.isPlaying, now?.bookId) {
@@ -157,17 +176,22 @@ fun PlayerHost(
                 val heightPx = with(LocalDensity.current) { maxHeight.toPx() }
                 content()
 
-                if (now != null && miniHiddenForBook != now.bookId) {
+                AnimatedVisibility(
+                    visible = miniVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = startInset, bottom = bottomBarHeight),
+                    enter = slideInVertically(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedDecelerate)) { it } + fadeIn(tween(ChapterMotion.SHORT)),
+                    exit = slideOutVertically(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedAccelerate)) { it } + fadeOut(tween(ChapterMotion.SHORT)),
+                ) {
+                    val mini = now ?: lastNow.value ?: return@AnimatedVisibility
                     MiniPlayer(
-                        state = now,
-                        chapterTitle = now.problem?.let { stringResource(it.messageRes) } ?: state.currentChapter?.title,
+                        state = mini,
+                        chapterTitle = mini.problem?.let { stringResource(it.messageRes) } ?: state.currentChapter?.title,
                         onOpen = { expanded = true },
                         onPlayPause = viewModel::playPause,
                         onForward = viewModel::skipForward,
                         forwardSeconds = (state.skipForwardMs / 1_000).toInt(),
-                        onSwipeDown = { if (!now.isPlaying) miniHiddenForBook = now.bookId },
-                        coverModifier = Modifier.sharedCover(now.bookId),
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        onSwipeDown = { if (!mini.isPlaying) miniHiddenForBook = mini.bookId },
+                        coverModifier = Modifier.sharedCover(mini.bookId),
                     )
                 }
 
@@ -215,7 +239,7 @@ fun PlayerHost(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = if (expanded) 16.dp else ChapterTheme.spacing.miniPlayerHeight + 24.dp),
+                        .padding(start = if (expanded) 0.dp else startInset, bottom = if (expanded) 16.dp else chromeHeight + 8.dp),
                 )
             }
         }

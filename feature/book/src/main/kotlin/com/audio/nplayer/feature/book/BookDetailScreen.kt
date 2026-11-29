@@ -1,5 +1,6 @@
 package com.audio.nplayer.feature.book
 
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.theme.ChapterRadius
 import com.audio.nplayer.core.designsystem.component.ChapterProgressBar
 import androidx.compose.foundation.background
@@ -202,7 +203,7 @@ internal fun BookDetailScreen(
 ) {
     val ready = state as? BookDetailUiState.Ready
     val title = ready?.book?.title ?: stringResource(R.string.book_title_placeholder)
-    val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val bottom = bottomContentPadding(extra = 0.dp)
     LargeTitleScaffold(
         title = title,
         modifier = modifier,
@@ -212,7 +213,7 @@ internal fun BookDetailScreen(
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + ChapterTheme.spacing.miniPlayerHeight + 32.dp),
+            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottom + 16.dp),
         ) {
             when (state) {
                 BookDetailUiState.Loading -> Unit

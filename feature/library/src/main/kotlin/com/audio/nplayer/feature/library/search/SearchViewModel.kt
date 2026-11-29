@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,6 +38,8 @@ data class SearchUiState(
     val recent: List<String> = emptyList(),
     /** null while the query is blank (recent searches are shown instead). */
     val results: SearchResults? = null,
+    val loadedBookId: Long? = null,
+    val loadedIsPlaying: Boolean = false,
 )
 
 /** Searches titles, authors, narrators, series and chapter titles; remembers recent queries. */
@@ -55,8 +58,10 @@ class SearchViewModel @Inject constructor(
     private val results = combine(query.debounce(DEBOUNCE_MS).distinctUntilChanged(), repository.books) { q, books -> q to books }
         .mapLatest { (q, books) -> if (q.isBlank()) null else search(q, books) }
 
-    val uiState: StateFlow<SearchUiState> = combine(query, settings.recentSearches, results) { q, recent, r ->
-        SearchUiState(query = q, recent = recent, results = if (q.isBlank()) null else r)
+    private val loaded = player.nowPlaying.map { it?.bookId to (it?.isPlaying == true) }.distinctUntilChanged()
+
+    val uiState: StateFlow<SearchUiState> = combine(query, settings.recentSearches, results, loaded) { q, recent, r, l ->
+        SearchUiState(query = q, recent = recent, results = if (q.isBlank()) null else r, loadedBookId = l.first, loadedIsPlaying = l.second)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     fun setQuery(value: String) {
@@ -71,6 +76,21 @@ class SearchViewModel @Inject constructor(
 
     fun clearRecent() {
         viewModelScope.launch { settings.clearRecentSearches() }
+    }
+
+    /** Undo for Clear: puts the searches back in their order (most recent first). */
+    fun restoreRecent(searches: List<String>) {
+        viewModelScope.launch { searches.asReversed().forEach { settings.addRecentSearch(it) } }
+    }
+
+    /** Book result play button. */
+    fun playOrPause(item: BookListItem) {
+        commitQuery()
+        when {
+            item.book.id == uiState.value.loadedBookId -> player.playPause()
+            item.book.status == com.audio.nplayer.core.model.BookStatus.FINISHED -> player.restartBook(item.book.id)
+            else -> player.playBook(item.book.id)
+        }
     }
 
     fun playChapter(hit: ChapterHit) {
@@ -88,6 +108,6 @@ class SearchViewModel @Inject constructor(
     companion object {
         private const val KEY_QUERY = "search_query"
         private const val DEBOUNCE_MS = 200L
-        private val GROUP_KINDS = listOf(GroupKind.AUTHOR, GroupKind.NARRATOR, GroupKind.SERIES)
+        private val GROUP_KINDS = listOf(GroupKind.AUTHOR, GroupKind.NARRATOR, GroupKind.SERIES, GroupKind.GENRE)
     }
 }

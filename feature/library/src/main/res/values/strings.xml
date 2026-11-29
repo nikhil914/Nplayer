@@ -22,8 +22,39 @@
     <string name="library_tab_series">Series</string>
     <string name="library_tab_genres">Genres</string>
     <string name="library_tab_folders">Folders</string>
-    <string name="library_tab_collections">Collections</string>
+    <string name="library_tab_collections">Shelves</string>
     <string name="library_tab_files">Files</string>
+    <string name="library_tab_people">People</string>
+    <string name="library_filter_in_progress_count">In progress · %1$d</string>
+    <string name="library_add_books">Add books</string>
+    <string name="library_menu_manage_tabs">Manage tabs</string>
+    <string name="library_view">View</string>
+    <string name="library_view_options">View options</string>
+    <string name="library_sort_by">Sort by</string>
+    <string name="library_show_as">Show as</string>
+    <string name="library_show_list">List</string>
+    <string name="library_show_grid">Grid</string>
+    <string name="library_sort_short_recent">Recent</string>
+    <string name="library_sort_short_added">Added</string>
+    <plurals name="library_subtitle_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="library_subtitle_hours">
+        <item quantity="one">%1$s hour</item>
+        <item quantity="other">%1$s hours</item>
+    </plurals>
+    <string name="library_subtitle_join">%1$s · %2$s</string>
+    <string name="library_series_summary">%1$d of %2$d finished</string>
+    <string name="library_series_summary_in_progress">%1$d of %2$d finished · %3$d in progress</string>
+    <string name="library_favourites_shelf">Favourites</string>
+    <string name="library_storage_denied">Storage access was not allowed. You can still add a folder.</string>
+    <string name="search_browse">Browse</string>
+    <string name="search_browse_bookmarks">Bookmarks</string>
+    <string name="search_show_all">Show all %1$d</string>
+    <string name="search_fill">Edit this search</string>
+    <string name="search_cleared">Recent searches cleared</string>
+    <string name="search_undo">Undo</string>
 
     <string name="library_empty_books_title">No books yet</string>
     <string name="library_empty_books_body">Add a folder with one subfolder per book, or a single M4B/MP3 file per book.</string>
@@ -64,7 +95,7 @@
     <string name="library_selection_cancel">Cancel selection</string>
     <string name="library_select_all">Select all</string>
     <string name="library_action_play">Play</string>
-    <string name="library_action_collection">Collection</string>
+    <string name="library_action_collection">Shelf</string>
     <string name="library_action_finished">Finished</string>
     <string name="library_action_unfinished">Unfinished</string>
     <string name="library_action_edit">Edit</string>
@@ -72,11 +103,11 @@
     <string name="library_action_delete">Delete</string>
 
     <!-- Collections and dialogs -->
-    <string name="library_new_collection">New collection</string>
-    <string name="library_add_to_collection">Add to collection</string>
+    <string name="library_new_collection">New shelf</string>
+    <string name="library_add_to_collection">Add to shelf</string>
     <string name="library_collection_name">Name</string>
     <string name="library_rename_collection">Rename</string>
-    <string name="library_delete_collection">Delete collection</string>
+    <string name="library_delete_collection">Delete shelf</string>
     <plurals name="library_added_to_collection">
         <item quantity="one">%1$d book added to %2$s</item>
         <item quantity="other">%1$d books added to %2$s</item>

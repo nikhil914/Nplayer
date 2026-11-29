@@ -4,16 +4,13 @@ import com.audio.nplayer.core.designsystem.theme.ChapterRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.audio.nplayer.core.designsystem.component.PlayDiscState
+import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.core.model.BookListItem
 import com.audio.nplayer.core.model.LibraryViewMode
@@ -42,12 +41,18 @@ internal fun BookCollection(
     onOpen: (Long) -> Unit,
     onToggleSelect: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** One-tap play on rows and in-progress grid cells (N6); null hides the button. */
+    onPlay: ((BookListItem) -> Unit)? = null,
+    loadedBookId: Long? = null,
+    loadedIsPlaying: Boolean = false,
+    gridState: LazyGridState = rememberLazyGridState(),
     header: LazyGridScope.() -> Unit = {},
 ) {
     val grid = viewMode == LibraryViewMode.GRID
     val selecting = selection.isNotEmpty()
     LazyVerticalGrid(
         columns = if (grid) GridCells.Adaptive(GridCellMin) else GridCells.Fixed(1),
+        state = gridState,
         modifier = modifier.fillMaxSize().testTag(BOOK_COLLECTION_TAG),
         contentPadding = listPadding(),
     ) {
@@ -56,11 +61,13 @@ internal fun BookCollection(
             val id = item.book.id
             val selected = if (selecting) id in selection else null
             val onClick = { if (selecting) onToggleSelect(id) else onOpen(id) }
+            val play = if (onPlay != null && !selecting) item.playDiscState(loadedBookId, loadedIsPlaying) else null
+            val onPlayItem = { onPlay?.invoke(item); Unit }
             if (grid) {
-                BookGridItem(item, onClick, Modifier.padding(horizontal = 4.dp), selected, onLongClick = { onToggleSelect(id) })
+                BookGridItem(item, onClick, Modifier.padding(horizontal = 4.dp), selected, onLongClick = { onToggleSelect(id) }, playState = play, onPlay = onPlayItem)
             } else {
                 GroupedListCell(index, items.size) {
-                    BookRow(item, onClick, selected = selected, onLongClick = { onToggleSelect(id) })
+                    BookRow(item, onClick, selected = selected, onLongClick = { onToggleSelect(id) }, playState = play, onPlay = onPlayItem)
                 }
             }
         }
@@ -86,10 +93,16 @@ internal fun GroupedListCell(index: Int, count: Int, dividerStart: androidx.comp
     }
 }
 
+/** List padding that clears the bottom bar and the mini player. */
 @Composable
-internal fun listPadding(): PaddingValues {
-    val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
-    return PaddingValues(top = 8.dp, bottom = bottomInset.calculateBottomPadding() + ChapterTheme.spacing.miniPlayerHeight + 24.dp)
+internal fun listPadding(): PaddingValues = PaddingValues(top = 8.dp, bottom = bottomContentPadding())
+
+/** What the row's play button shows; null hides it (missing books). */
+internal fun BookListItem.playDiscState(loadedBookId: Long?, loadedIsPlaying: Boolean): PlayDiscState? = when {
+    book.isMissing -> null
+    book.id == loadedBookId && loadedIsPlaying -> PlayDiscState.PAUSE
+    book.status == com.audio.nplayer.core.model.BookStatus.FINISHED && book.id != loadedBookId -> PlayDiscState.REPLAY
+    else -> PlayDiscState.PLAY
 }
 
 /** Test tag of the scrolling book list/grid. */

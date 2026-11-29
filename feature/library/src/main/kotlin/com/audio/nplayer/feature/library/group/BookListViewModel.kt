@@ -25,6 +25,8 @@ data class BookListUiState(
     val title: String = "",
     val books: List<BookListItem>? = null,
     val isCollection: Boolean = false,
+    /** The built-in Favourites shelf (title comes from resources). */
+    val isFavourites: Boolean = false,
     /** Collection was deleted → leave the screen. */
     val gone: Boolean = false,
 )
@@ -39,19 +41,21 @@ class BookListViewModel @Inject constructor(
 
     private val route = savedStateHandle.toRoute<BookListDestination>()
     private val collectionId: Long? = route.collectionId.takeIf { it >= 0 }
+    private val favourites = route.collectionId == BookListDestination.FAVOURITES
 
     private val title: Flow<String?> = if (collectionId != null) actions.collectionName(collectionId) else flowOf(route.name)
     private val ids: Flow<List<Long>?> = if (collectionId != null) actions.collectionBookIds(collectionId) else flowOf(null)
 
     val uiState: StateFlow<BookListUiState> = combine(repository.books, title, ids) { books, name, collectionIds ->
         val list = when {
+            favourites -> LibraryQuery.sort(books.filter { it.book.isFavorite }, com.audio.nplayer.core.model.LibrarySort.TITLE)
             collectionIds != null -> collectionIds.mapNotNull { id -> books.firstOrNull { it.book.id == id } }
             else -> {
                 val kind = GroupKind.entries.firstOrNull { it.name == route.kind } ?: GroupKind.AUTHOR
                 LibraryQuery.booksIn(books, kind, route.name)
             }
         }
-        BookListUiState(title = name.orEmpty(), books = list, isCollection = collectionId != null, gone = collectionId != null && name == null)
+        BookListUiState(title = name.orEmpty(), books = list, isCollection = collectionId != null, isFavourites = favourites, gone = collectionId != null && name == null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookListUiState(title = route.name))
 
     fun rename(name: String) {

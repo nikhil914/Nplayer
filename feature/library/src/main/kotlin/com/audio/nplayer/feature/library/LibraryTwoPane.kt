@@ -44,12 +44,13 @@ internal fun LibraryAdaptive(navigation: LibraryNavigation, twoPane: LibraryTwoP
     // In two panes a book opens beside the list instead of on top of it.
     val paneNavigation = remember(navigation) {
         LibraryNavigation(
-            onOpenSearch = navigation.onOpenSearch,
-            onOpenSettings = navigation.onOpenSettings,
             onOpenBook = { selected = it },
             onOpenGroup = navigation.onOpenGroup,
             onOpenCollection = navigation.onOpenCollection,
+            onOpenFavourites = navigation.onOpenFavourites,
             onEditBook = navigation.onEditBook,
+            onOpenManageTabs = navigation.onOpenManageTabs,
+            onConnectServer = navigation.onConnectServer,
         )
     }
     Row(Modifier.fillMaxSize()) {

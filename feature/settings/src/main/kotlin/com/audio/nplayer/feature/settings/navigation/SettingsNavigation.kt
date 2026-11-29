@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.audio.nplayer.feature.settings.SettingsNavigation
 import com.audio.nplayer.feature.settings.SettingsRoute
 import com.audio.nplayer.feature.settings.licences.LicencesRoute
@@ -53,4 +54,40 @@ fun NavGraphBuilder.hiddenBooksScreen(onBack: () -> Unit) {
 
 fun NavGraphBuilder.libraryFoldersScreen(onBack: () -> Unit) {
     composable<LibraryFoldersDestination> { LibraryFoldersRoute(onBack = onBack) }
+}
+
+// --- You tab (redesign Phase 3) ---
+
+@Serializable data object YouDestination
+@Serializable data object BookmarksDestination
+@Serializable data class HomeServersDestination(val add: Boolean = false)
+
+/** Where the You tab's rows lead; `:app` wires these to the pushed screens. */
+class YouNavigation(
+    val onOpenBookmarks: () -> Unit,
+    val onOpenStats: () -> Unit,
+    val onOpenHiddenBooks: () -> Unit,
+    val onOpenSettings: () -> Unit,
+)
+
+fun NavGraphBuilder.youScreen(navigation: YouNavigation) {
+    composable<YouDestination> { com.audio.nplayer.feature.settings.you.YouRoute(navigation) }
+}
+
+fun NavController.navigateToBookmarks(navOptions: NavOptions? = null) = navigate(BookmarksDestination, navOptions)
+
+fun NavController.navigateToHomeServers(add: Boolean = false, navOptions: NavOptions? = null) =
+    navigate(HomeServersDestination(add), navOptions)
+
+fun NavGraphBuilder.bookmarksScreen(onBack: () -> Unit, onOpenBook: (Long) -> Unit) {
+    composable<BookmarksDestination> {
+        com.audio.nplayer.feature.settings.bookmarks.BookmarksRoute(onBack = onBack, onOpenBook = onOpenBook)
+    }
+}
+
+fun NavGraphBuilder.homeServersScreen(onBack: () -> Unit) {
+    composable<HomeServersDestination> { entry ->
+        val add = entry.toRoute<HomeServersDestination>().add
+        com.audio.nplayer.feature.settings.servers.HomeServersRoute(add = add, onBack = onBack)
+    }
 }

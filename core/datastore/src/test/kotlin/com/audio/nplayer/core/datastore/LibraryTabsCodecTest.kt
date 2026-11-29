@@ -20,4 +20,19 @@ class LibraryTabsCodecTest {
     fun `books is forced first and unknown names are dropped`() {
         assertEquals(listOf(LibraryTab.BOOKS, LibraryTab.FILES), LibraryTabsCodec.decode("FILES,PODCASTS,BOOKS,FILES"))
     }
+
+    @Test
+    fun `untouched old default migrates to the new four tabs`() {
+        val old = LibraryTab.Legacy.joinToString(",") { it.name }
+        assertEquals(LibraryTab.Default, LibraryTabsCodec.decode(old))
+    }
+
+    @Test
+    fun `customised tab sets are kept on upgrade`() {
+        val custom = "BOOKS,AUTHORS,NARRATORS,COLLECTIONS"
+        assertEquals(
+            listOf(LibraryTab.BOOKS, LibraryTab.AUTHORS, LibraryTab.NARRATORS, LibraryTab.COLLECTIONS),
+            LibraryTabsCodec.decode(custom),
+        )
+    }
 }

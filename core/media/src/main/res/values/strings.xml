@@ -13,7 +13,7 @@
     <string name="browse_continue">Continue listening</string>
     <string name="browse_books">Books</string>
     <string name="browse_authors">Authors</string>
-    <string name="browse_collections">Collections</string>
+    <string name="browse_collections">Shelves</string>
     <plurals name="browse_book_count">
         <item quantity="one">%1$d book</item>
         <item quantity="other">%1$d books</item>

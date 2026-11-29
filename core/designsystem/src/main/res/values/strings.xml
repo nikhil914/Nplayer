@@ -15,4 +15,19 @@
     <string name="duration_less_than_minute">&lt;1m</string>
     <string name="duration_left">%1$s left</string>
     <string name="cd_chapter_row">Chapter %1$d of %2$d, %3$s, %4$s</string>
+
+    <!-- Add books sheet (Library +, Home ⋮, empty states) -->
+    <string name="add_books_title">Add books</string>
+    <string name="add_books_folder">Add a folder</string>
+    <string name="add_books_folder_summary">One folder per book, or single M4B/MP3 files.</string>
+    <string name="add_books_scan">Scan device storage</string>
+    <string name="add_books_scan_summary">Finds audiobooks anywhere on this phone.</string>
+    <string name="add_books_server">Connect a home server</string>
+    <string name="add_books_server_summary">Audiobookshelf or Jellyfin.</string>
+    <string name="add_books_storage_denied">Storage access was not allowed, so the phone can\'t be scanned. You can still add a folder.</string>
+
+    <string name="cd_play_book">Play %1$s</string>
+    <string name="cd_pause_book">Pause %1$s</string>
+    <string name="cd_replay_book">Start %1$s again</string>
+    <string name="see_all">See all</string>
 </resources>

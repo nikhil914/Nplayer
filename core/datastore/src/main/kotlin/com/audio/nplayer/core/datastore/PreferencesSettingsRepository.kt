@@ -38,6 +38,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
                 trueBlack = prefs[Keys.TRUE_BLACK] ?: false,
                 dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
                 blackStage = prefs[Keys.BLACK_STAGE] ?: false,
+                openOnLibrary = prefs[Keys.OPEN_ON_LIBRARY] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -186,6 +187,23 @@ internal class PreferencesSettingsRepository @Inject constructor(
 
     override suspend fun setBlackStage(enabled: Boolean) = edit { it[Keys.BLACK_STAGE] = enabled }
 
+    override suspend fun setOpenOnLibrary(enabled: Boolean) = edit { it[Keys.OPEN_ON_LIBRARY] = enabled }
+
+    override val homeHiddenSections: Flow<Set<String>> = dataStore.data
+        .map { it[Keys.HOME_HIDDEN_SECTIONS] ?: emptySet() }
+        .distinctUntilChanged()
+
+    override suspend fun setHomeSectionVisible(section: String, visible: Boolean) = edit { prefs ->
+        val hidden = prefs[Keys.HOME_HIDDEN_SECTIONS] ?: emptySet()
+        prefs[Keys.HOME_HIDDEN_SECTIONS] = if (visible) hidden - section else hidden + section
+    }
+
+    override val peopleShowsNarrators: Flow<Boolean> = dataStore.data
+        .map { it[Keys.PEOPLE_NARRATORS] ?: false }
+        .distinctUntilChanged()
+
+    override suspend fun setPeopleShowsNarrators(narrators: Boolean) = edit { it[Keys.PEOPLE_NARRATORS] = narrators }
+
     override val speedMemory: Flow<SpeedMemory> = dataStore.data
         .map { SpeedMemory(lastCustomSpeed = it[Keys.LAST_CUSTOM_SPEED] ?: SpeedMemory().lastCustomSpeed, allBooks = it[Keys.SPEED_ALL_BOOKS] ?: false) }
         .distinctUntilChanged()
@@ -218,6 +236,9 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val TRUE_BLACK = booleanPreferencesKey("display_true_black")
         val DYNAMIC_COLOR = booleanPreferencesKey("display_dynamic_color")
         val BLACK_STAGE = booleanPreferencesKey("display_black_stage")
+        val OPEN_ON_LIBRARY = booleanPreferencesKey("display_open_on_library")
+        val HOME_HIDDEN_SECTIONS = androidx.datastore.preferences.core.stringSetPreferencesKey("home_hidden_sections")
+        val PEOPLE_NARRATORS = booleanPreferencesKey("library_people_narrators")
         val LAST_CUSTOM_SPEED = floatPreferencesKey("player_last_custom_speed")
         val SPEED_ALL_BOOKS = booleanPreferencesKey("player_speed_all_books")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
