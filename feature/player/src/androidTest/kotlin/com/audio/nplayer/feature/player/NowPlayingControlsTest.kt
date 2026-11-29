@@ -1,6 +1,14 @@
 package com.audio.nplayer.feature.player
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,9 +35,15 @@ class NowPlayingControlsTest {
         onSkipForward = { calls += "forward" },
         onNextChapter = { calls += "next" },
         onPreviousChapter = { calls += "previous" },
+        onSeekBy = { calls += "seekBy:$it" },
         onSpeed = { speed, scope -> calls += "speed:$speed:$scope" },
         onAddBookmark = { calls += "bookmark" },
         onRepeatChapter = { calls += "repeat:$it" },
+        sound = SoundActions(
+            onSkipSilence = { calls += "silence:$it" },
+            onMono = { calls += "mono:$it" },
+            onVoiceBoost = { calls += "boost:$it" },
+        ),
         sleep = SleepTimerActions(
             onMinutes = { calls += "sleep:$it" },
             onEndOfChapter = { calls += "sleep:chapter" },
@@ -38,8 +52,11 @@ class NowPlayingControlsTest {
         ),
     )
 
-    private fun show(dark: Boolean = false, state: PlayerUiState = PreviewPlayerState) = rule.setContent {
-        ChapterTheme(darkTheme = dark) { NowPlayingScreen(state, actions) }
+    private fun show(dark: Boolean = false, state: PlayerUiState = PreviewPlayerState, fontScale: Float? = null) = rule.setContent {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
+            ChapterTheme(darkTheme = dark) { NowPlayingScreen(state, actions) }
+        }
     }
 
     @Test
@@ -54,7 +71,7 @@ class NowPlayingControlsTest {
     }
 
     @Test
-    fun speedSheetAppliesToThisBook() {
+    fun speedPopoverAppliesToThisBook() {
         show()
         rule.onNodeWithContentDescription("Playback speed 1.25×").performClick()
         rule.onNodeWithText("1.5").performClick()
@@ -111,5 +128,62 @@ class NowPlayingControlsTest {
         rule.onNodeWithContentDescription("Rewind 10 seconds").performClick()
         rule.onNodeWithContentDescription("Forward 45 seconds").performClick()
         assertEquals(listOf("back", "forward"), calls)
+    }
+
+    @Test
+    fun longPressSkipJumpsTwoMinutes() {
+        show()
+        rule.onNodeWithContentDescription("Rewind 30 seconds").performTouchInput { longClick() }
+        rule.onNodeWithContentDescription("Forward 30 seconds").performTouchInput { longClick() }
+        assertEquals(listOf("seekBy:-120000", "seekBy:120000"), calls)
+    }
+
+    @Test
+    fun longPressSpeedTogglesToOneX() {
+        show() // preview book plays at 1.25×
+        rule.onNodeWithContentDescription("Playback speed 1.25×").performTouchInput { longClick() }
+        assertEquals(listOf("speed:1.0:${SpeedScope.THIS_BOOK}"), calls)
+        rule.onNodeWithText("Speed 1×").assertExists()
+    }
+
+    @Test
+    fun soundSheetTogglesInOneTap() {
+        show()
+        rule.onNodeWithContentDescription("Sound", substring = true).performClick()
+        rule.onNodeWithText("Mono audio").performClick()
+        rule.onNodeWithText("+6 dB").performClick()
+        assertEquals(listOf("mono:true", "boost:6"), calls)
+    }
+
+    @Test
+    fun bookmarkShowsUndoPillWithAddNote() {
+        show()
+        rule.onNodeWithContentDescription("Add bookmark. Long press to add with a note.").performClick()
+        rule.onNodeWithText("Bookmark added at 1:00:00").assertExists()
+        rule.onNodeWithText("Add note").assertExists()
+    }
+
+    @Test
+    fun gesturesHaveTalkBackActions() {
+        show()
+        val hasActions = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+        rule.onNodeWithContentDescription("Playback position").assert(hasActions)
+        rule.onNodeWithContentDescription("Rewind 30 seconds").assert(hasActions)
+        rule.onNodeWithContentDescription("Playback speed 1.25×").assert(hasActions)
+        rule.onNodeWithContentDescription("Sleep timer").assert(hasActions)
+        rule.onNodeWithContentDescription("Add bookmark. Long press to add with a note.").assert(hasActions)
+        rule.onNodeWithContentDescription("Chapters and bookmarks").assert(hasActions)
+    }
+
+    /** Exit check for Phase 2: nothing off-screen at 200 % font (CI emulator is 320 × 640 dp). */
+    @Test
+    fun everyControlFitsAtDoubleFont() {
+        show(fontScale = 2f)
+        listOf(
+            "Collapse player", "More options", "Pause", "Rewind 30 seconds", "Forward 30 seconds",
+            "Previous chapter", "Next chapter", "Playback speed 1.25×", "Sleep timer",
+            "Add bookmark. Long press to add with a note.", "Chapters and bookmarks", "Playback position",
+        ).forEach { rule.onNodeWithContentDescription(it).assertIsDisplayed() }
+        rule.onNodeWithContentDescription("Sound", substring = true).assertIsDisplayed()
     }
 }

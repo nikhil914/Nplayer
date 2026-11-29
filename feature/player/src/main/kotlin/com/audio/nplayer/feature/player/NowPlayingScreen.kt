@@ -1,40 +1,43 @@
 package com.audio.nplayer.feature.player
 
+import android.content.Intent
 import android.os.Build
-import androidx.compose.foundation.ExperimentalFoundationApi
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,44 +45,53 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.component.CoverBackdrop
 import com.audio.nplayer.core.designsystem.component.PillButton
 import com.audio.nplayer.core.designsystem.component.formatClock
 import com.audio.nplayer.core.designsystem.component.rememberCoverColors
-import com.audio.nplayer.core.designsystem.icon.ChapterIcon
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
+import com.audio.nplayer.core.designsystem.theme.ChapterStageTheme
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.designsystem.theme.StageColors
+import com.audio.nplayer.core.designsystem.theme.StageDefaults
+import com.audio.nplayer.core.designsystem.theme.stageColors
 import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.PlaybackProblem
+import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
+import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /** User actions from Now Playing and its sheets. */
 internal class NowPlayingActions(
@@ -87,12 +99,16 @@ internal class NowPlayingActions(
     val onPlayPause: () -> Unit = {},
     val onSkipBack: () -> Unit = {},
     val onSkipForward: () -> Unit = {},
+    /** Long-press on a skip button: ± 2 minutes. */
+    val onSeekBy: (Long) -> Unit = {},
     val onNextChapter: () -> Unit = {},
     val onPreviousChapter: () -> Unit = {},
     val onSeek: (Long) -> Unit = {},
     val onChapter: (Chapter) -> Unit = {},
     val onBookmark: (Bookmark) -> Unit = {},
     val onSpeed: (Float, SpeedScope) -> Unit = { _, _ -> },
+    /** The speed popover's scope choice, remembered for next time (true = all books). */
+    val onSpeedScope: (Boolean) -> Unit = {},
     val onAddBookmark: (String?) -> Unit = {},
     val onEditBookmark: (Bookmark, String, String) -> Unit = { _, _, _ -> },
     val onDeleteBookmark: (Bookmark) -> Unit = {},
@@ -101,21 +117,30 @@ internal class NowPlayingActions(
     val onRepeatChapter: (Boolean) -> Unit = {},
     val onOpenBook: (Long) -> Unit = {},
     val sleep: SleepTimerActions = SleepTimerActions(),
-    val onSkipSilence: (Boolean) -> Unit = {},
-    val onVoiceBoost: (Boolean) -> Unit = {},
+    /** Undo after a long-press turned the sleep timer off: minutes left, 0 = end of chapter. */
+    val onRestoreSleep: (Int) -> Unit = {},
+    val sound: SoundActions = SoundActions(),
     val onShowText: (Boolean) -> Unit = {},
     val onTextRetry: () -> Unit = {},
     val onTextDownload: (String) -> Unit = {},
 )
 
-/** Light-on-tint colours used everywhere on Now Playing (independent of light/dark theme). */
-@Immutable
-private data class StageColors(val content: Color, val muted: Color, val chip: Color, val track: Color, val playIcon: Color)
+private enum class PlayerSheet { None, Chapters, Bookmarks, Sleep, Sound, Note }
+
+/** Below this cover size the cover becomes a 96 dp thumbnail beside the titles. */
+private val COMPACT_BELOW = 120.dp
+private val COVER_MAX = 312.dp
+private val COMPACT_COVER = 96.dp
+private const val COVER_WIDTH_FRACTION = 0.82f
+
+/** A second Bookmark tap within this time and distance edits the first bookmark instead. */
+private const val DUPLICATE_GUARD_MS = 10_000L
 
 /**
- * Now Playing. Background: the cover blurred (Android 12+) under a gradient of its dominant
- * colour, so text and icons are always light-on-dark and readable in both themes.
- * The cover swipes left/right for next/previous chapter.
+ * Now Playing (redesign Appendix 2 §2, A5.8). Laid out from the bottom up: action dock,
+ * transport, time row, chapter slider, book strip, titles; the cover takes what is left, so
+ * extra height becomes space above the cover and small screens or large fonts shrink the cover
+ * (then a compact row) instead of pushing controls off-screen. The stage is always dark.
  */
 @Composable
 internal fun NowPlayingScreen(
@@ -124,155 +149,368 @@ internal fun NowPlayingScreen(
     transcript: TranscriptUi = TranscriptUi(),
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
+    pill: StagePillState = rememberStagePillState(),
 ) {
     val now = state.nowPlaying
+    val latest by rememberUpdatedState(state)
     val haptics = ChapterTheme.haptics
+    val resources = LocalResources.current
+    val density = LocalDensity.current
     val cover = rememberCoverColors(now?.coverUri, now?.bookTitle.orEmpty())
-    val stage = StageColors(
-        content = Color.White,
-        muted = Color.White.copy(alpha = 0.72f),
-        chip = Color.White.copy(alpha = 0.16f),
-        track = Color.White.copy(alpha = 0.28f),
-        playIcon = lerp(cover.dominant, Color.Black, 0.35f),
-    )
-    var showChapters by rememberSaveable { mutableStateOf(false) }
+    val stage = remember(cover.dominant, state.blackStage) { stageColors(cover.dominant, state.blackStage) }
+    var sheet by rememberSaveable { mutableStateOf(PlayerSheet.None) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
-    var showBookmarkNote by rememberSaveable { mutableStateOf(false) }
-    var showSleep by rememberSaveable { mutableStateOf(false) }
     var showCarMode by rememberSaveable { mutableStateOf(false) }
+    var noteTarget by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dragSpeed by remember { mutableStateOf<Float?>(null) }
+    var dragPositionMs by remember { mutableStateOf<Long?>(null) }
+    var bookmarkFilled by remember { mutableStateOf(false) }
+    var dockTopPx by remember { mutableFloatStateOf(0f) }
+    var coverZonePx by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    // [elapsed time, global position] of the last Bookmark tap, for the duplicate guard.
+    val lastBookmark = remember { longArrayOf(-DUPLICATE_GUARD_MS, -1L) }
+    val largeFont = density.fontScale >= 1.5f
+    val hasChapters = state.chapters.size > 1
+    val compact = !transcript.visible && with(density) { coverZonePx.toDp() } < COMPACT_BELOW
 
-    Box(modifier.fillMaxSize().background(Color.Black)) {
-        StageBackground(now?.coverUri, cover.dominant)
-        CompositionLocalProvider(LocalContentColor provides stage.content) {
-            Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                TopBar(state, stage, actions, textVisible = transcript.visible, onCarMode = { showCarMode = true })
-                Spacer(Modifier.height(8.dp))
-                // The cover takes whatever height is left, so large fonts and short screens
-                // shrink it instead of pushing the controls off-screen.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (transcript.visible) {
-                        TranscriptPanel(
-                            transcript = transcript,
-                            positionMs = now?.globalPositionMs ?: 0,
-                            onSeek = { actions.onSeek(it) },
-                            onDownloadLanguage = actions.onTextDownload,
-                            onRetry = actions.onTextRetry,
-                        )
-                    } else {
-                        val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight)
-                        SwipeableCover(state, actions, coverModifier.size(side))
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                Titles(state, stage)
-                Spacer(Modifier.height(16.dp))
-                now?.problem?.let { problem ->
-                    Text(stringResource(problem.messageRes), style = ChapterTheme.typography.body, color = stage.content, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(8.dp))
-                    PillButton(stringResource(R.string.player_try_again), actions.onPlayPause)
-                    Spacer(Modifier.height(16.dp))
-                }
-                if (now?.isEnded == true) {
-                    Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.body, color = stage.muted)
-                    Spacer(Modifier.height(8.dp))
-                    PillButton(stringResource(R.string.player_start_again), actions.onRestart)
-                    state.nextInSeries?.let { next ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            stringResource(R.string.player_next_in_series, next.title),
-                            style = ChapterTheme.typography.body,
-                            color = stage.content,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        PillButton(stringResource(R.string.player_play_next_in_series), actions.onPlayNextInSeries)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                // Media playback controls and the seek bar are never mirrored (Material bidi rules).
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ProgressSection(state, stage, actions.onSeek)
-                        Spacer(Modifier.height(8.dp))
-                        TransportRow(state, stage = stage, actions = actions)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                SecondaryRow(
-                    speed = now?.speed ?: 1f,
-                    sleepLabel = sleepChipLabel(state.sleepTimer),
-                    stage = stage,
-                    onSpeed = { showSpeed = true },
-                    onSleep = { showSleep = true },
-                    onBookmark = { haptics.confirm(); actions.onAddBookmark(null) },
-                    onBookmarkWithNote = { haptics.longPress(); showBookmarkNote = true },
-                    onChapters = { showChapters = true },
-                )
-                Spacer(Modifier.height(16.dp))
+    LaunchedEffect(bookmarkFilled) { if (bookmarkFilled) { delay(1_200); bookmarkFilled = false } }
+
+    fun nearestBookmark(positionMs: Long): Bookmark? =
+        latest.bookmarks.minByOrNull { abs(it.globalPositionMs - positionMs) }?.takeIf { abs(it.globalPositionMs - positionMs) < 5_000 }
+
+    fun addBookmark() {
+        val position = latest.nowPlaying?.globalPositionMs ?: return
+        val t = SystemClock.elapsedRealtime()
+        if (t - lastBookmark[0] < DUPLICATE_GUARD_MS && abs(position - lastBookmark[1]) < DUPLICATE_GUARD_MS) {
+            noteTarget = nearestBookmark(lastBookmark[1])?.id
+            sheet = PlayerSheet.Note
+            return
+        }
+        haptics.confirm()
+        actions.onAddBookmark(null)
+        lastBookmark[0] = t
+        lastBookmark[1] = position
+        bookmarkFilled = true
+        pill.show(
+            resources.getString(R.string.pill_bookmark_added, formatClock(position)),
+            resources.getString(R.string.pill_add_note),
+        ) {
+            noteTarget = nearestBookmark(position)?.id
+            sheet = PlayerSheet.Note
+        }
+    }
+
+    fun toggleSpeed() {
+        haptics.longPress()
+        val speed = latest.nowPlaying?.speed ?: 1f
+        val target = if (abs(speed - 1f) > 0.001f) 1f else latest.lastCustomSpeed
+        actions.onSpeed(target, SpeedScope.THIS_BOOK)
+        pill.show(resources.getString(R.string.pill_speed, formatSpeed(target)), durationMs = StagePillState.NOTICE_MS)
+    }
+
+    fun sleepLongPress() {
+        haptics.longPress()
+        when (val timer = latest.sleepTimer) {
+            SleepTimerState.Off -> {
+                actions.sleep.onMinutes(latest.sleepDefaultMinutes)
+                pill.show(resources.getString(R.string.pill_sleep_started, latest.sleepDefaultMinutes), durationMs = StagePillState.NOTICE_MS)
+            }
+            else -> {
+                val minutesLeft = (timer as? SleepTimerState.Countdown)
+                    ?.let { ceil(it.remainingAt(SystemClock.elapsedRealtime()) / 60_000.0).toInt().coerceAtLeast(1) } ?: 0
+                actions.sleep.onCancel()
+                pill.show(resources.getString(R.string.pill_sleep_off), resources.getString(R.string.player_undo)) { actions.onRestoreSleep(minutesLeft) }
             }
         }
     }
 
+    fun toggleSkipSilence() {
+        haptics.longPress()
+        val on = !latest.skipSilence
+        actions.sound.onSkipSilence(on)
+        pill.show(resources.getString(if (on) R.string.pill_skip_silence_on else R.string.pill_skip_silence_off), durationMs = StagePillState.NOTICE_MS)
+    }
+
+    fun previousChapter() {
+        if (latest.currentChapter != null && latest.chapterPositionMs > 3_000) {
+            pill.show(resources.getString(R.string.player_back_to_chapter_start), durationMs = StagePillState.NOTICE_MS)
+        }
+        actions.onPreviousChapter()
+    }
+
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        StageBackground(now?.coverUri, stage)
+        CompositionLocalProvider(LocalContentColor provides stage.content) {
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val narrow = maxWidth < 340.dp
+                val boxHeightPx = constraints.maxHeight.toFloat()
+                Column(Modifier.fillMaxSize()) {
+                    TopBar(
+                        state = state,
+                        stage = stage,
+                        textVisible = transcript.visible,
+                        onCollapse = actions.onCollapse,
+                        onRepeatChapter = actions.onRepeatChapter,
+                        onShowText = actions.onShowText,
+                        onCarMode = { showCarMode = true },
+                        onOpenBook = actions.onOpenBook,
+                    )
+                    // Cover zone: whatever height is left. The cover sits at its bottom, so spare
+                    // height on tall phones becomes space at the top, never between controls.
+                    BoxWithConstraints(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .onSizeChanged { coverZonePx = it.height }
+                            .padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        when {
+                            transcript.visible -> TranscriptPanel(
+                                transcript = transcript,
+                                positionMs = now?.globalPositionMs ?: 0,
+                                onSeek = { actions.onSeek(it) },
+                                onDownloadLanguage = actions.onTextDownload,
+                                onRetry = actions.onTextRetry,
+                            )
+                            now?.isEnded == true -> FinishedBlock(state, stage, actions)
+                            else -> {
+                                val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight, COVER_MAX)
+                                if (side >= COMPACT_BELOW) {
+                                    SwipeableCover(state, actions, coverModifier.size(side))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(if (largeFont) 8.dp else 16.dp))
+                    TitleBlock(
+                        state = state,
+                        stage = stage,
+                        largeFont = largeFont,
+                        onOpenBook = now?.bookId?.let { id -> { actions.onOpenBook(id) } },
+                        leading = if (compact && now?.isEnded != true) {
+                            { SwipeableCover(state, actions, coverModifier.size(COMPACT_COVER)) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                    Spacer(Modifier.height(if (largeFont) 8.dp else 16.dp))
+                    // Media transport, seek bar and book strip are never mirrored (Material bidi rules).
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column {
+                            val chapterStart = if (hasChapters) state.currentChapter?.globalStartMs ?: 0 else 0
+                            val length = (if (hasChapters) state.chapterDurationMs else now?.totalDurationMs ?: 0).coerceAtLeast(1)
+                            val position = ((now?.globalPositionMs ?: 0) - chapterStart).coerceIn(0, length)
+                            BookStrip(
+                                state = state,
+                                stage = stage,
+                                onOpenChapters = { sheet = if (hasChapters) PlayerSheet.Chapters else PlayerSheet.Bookmarks },
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
+                            ChapterSlider(
+                                positionMs = position,
+                                lengthMs = length,
+                                enabled = now != null && now.problem == null,
+                                stage = stage,
+                                onSeek = { actions.onSeek(chapterStart + it) },
+                                onDrag = { dragPositionMs = it },
+                                accessibilityActions = sliderActions(state, actions, ::previousChapter),
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                            )
+                            val problem = now?.problem
+                            if (problem != null) {
+                                ProblemBlock(problem, stage, actions.onPlayPause, Modifier.padding(horizontal = 24.dp))
+                            } else {
+                                TimeRow(dragPositionMs ?: position, length, now?.speed ?: 1f, stage, Modifier.padding(horizontal = 24.dp))
+                            }
+                            Spacer(Modifier.height(if (largeFont) 4.dp else 12.dp))
+                            TransportRow(
+                                state = state,
+                                stage = stage,
+                                actions = actions,
+                                sizes = if (narrow) TransportSizes.Narrow else TransportSizes.Normal,
+                                onPreviousChapter = ::previousChapter,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(if (largeFont) 4.dp else 12.dp))
+                    Dock(
+                        state = state,
+                        stage = stage,
+                        largeFont = largeFont,
+                        hasChapters = hasChapters,
+                        bookmarkFilled = bookmarkFilled,
+                        onSpeed = { showSpeed = true },
+                        onSpeedLong = ::toggleSpeed,
+                        onSpeedPreview = { dragSpeed = it },
+                        onSpeedCommit = { actions.onSpeed(it, SpeedScope.THIS_BOOK) },
+                        onSleep = { sheet = PlayerSheet.Sleep },
+                        onSleepLong = ::sleepLongPress,
+                        onBookmark = ::addBookmark,
+                        onBookmarkLong = { haptics.longPress(); noteTarget = null; sheet = PlayerSheet.Note },
+                        onChapters = { sheet = if (hasChapters) PlayerSheet.Chapters else PlayerSheet.Bookmarks },
+                        onChaptersLong = { haptics.longPress(); sheet = PlayerSheet.Bookmarks },
+                        onSound = { sheet = PlayerSheet.Sound },
+                        onSoundLong = ::toggleSkipSilence,
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .onGloballyPositioned { dockTopPx = it.positionInParent().y },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                val aboveDock: Dp = with(density) { (boxHeightPx - dockTopPx).coerceAtLeast(0f).toDp() } + 8.dp
+                StagePillHost(pill, stage, Modifier.align(Alignment.BottomCenter).padding(bottom = aboveDock, start = 16.dp, end = 16.dp))
+                dragSpeed?.let { speed ->
+                    Surface(
+                        shape = ChapterTheme.shapes.pill,
+                        color = stage.pill,
+                        contentColor = stage.onPill,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = aboveDock),
+                    ) {
+                        Text(
+                            stringResource(R.string.player_speed_value, formatSpeed(speed)),
+                            style = ChapterTheme.typography.displayNumeric.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                            color = stage.onPill,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (showSpeed) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showSpeed = false },
+                    )
+                    ChapterStageTheme {
+                        SpeedPopover(
+                            current = now?.speed ?: 1f,
+                            initialAllBooks = state.speedAllBooks,
+                            onSpeed = { speed, scope -> actions.onSpeed(speed, scope) },
+                            onScope = actions.onSpeedScope,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = aboveDock, start = 12.dp, end = 12.dp)
+                                .widthIn(max = 420.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    BackHandler(enabled = showSpeed) { showSpeed = false }
+
     if (showCarMode) CarModeScreen(state, actions, onExit = { showCarMode = false })
 
-    if (showChapters) {
-        ChaptersSheet(
-            state = state,
-            onDismiss = { showChapters = false },
-            onChapter = { actions.onChapter(it); showChapters = false },
-            onBookmark = { actions.onBookmark(it); showChapters = false },
-            onEditBookmark = actions.onEditBookmark,
-            onDeleteBookmark = actions.onDeleteBookmark,
-        )
+    // Sheets opened from the stage always use the dark palette (A4 #11).
+    ChapterStageTheme {
+        when (sheet) {
+            PlayerSheet.None -> Unit
+            PlayerSheet.Chapters, PlayerSheet.Bookmarks -> ChaptersSheet(
+                state = state,
+                startOnBookmarks = sheet == PlayerSheet.Bookmarks,
+                onDismiss = { sheet = PlayerSheet.None },
+                onChapter = { actions.onChapter(it); sheet = PlayerSheet.None },
+                onBookmark = { actions.onBookmark(it); sheet = PlayerSheet.None },
+                onEditBookmark = actions.onEditBookmark,
+                onDeleteBookmark = actions.onDeleteBookmark,
+            )
+            PlayerSheet.Sleep -> SleepTimerSheet(state.sleepTimer, state.sleepDefaultMinutes, actions.sleep, onDismiss = { sheet = PlayerSheet.None })
+            PlayerSheet.Sound -> SoundSheet(state, actions.sound, onDismiss = { sheet = PlayerSheet.None })
+            PlayerSheet.Note -> {
+                val target = state.bookmarks.firstOrNull { it.id == noteTarget }
+                val positionMs = target?.globalPositionMs ?: now?.globalPositionMs ?: 0
+                val chapterLabel = state.currentChapter?.title ?: now?.bookTitle.orEmpty()
+                BookmarkNoteSheet(
+                    hint = stringResource(R.string.player_book_author, chapterLabel, formatClock(positionMs)),
+                    initialNote = target?.note,
+                    onDismiss = { sheet = PlayerSheet.None },
+                    onSave = { note ->
+                        if (target != null) actions.onEditBookmark(target, target.title.orEmpty(), note) else actions.onAddBookmark(note.ifBlank { null })
+                        sheet = PlayerSheet.None
+                    },
+                )
+            }
+        }
     }
-    if (showSpeed) {
-        SpeedSheet(current = now?.speed ?: 1f, onDismiss = { showSpeed = false }, onApply = { speed, scope -> actions.onSpeed(speed, scope); showSpeed = false })
-    }
-    if (showSleep) {
-        SleepTimerSheet(state.sleepTimer, state.sleepDefaultMinutes, actions.sleep, onDismiss = { showSleep = false })
-    }
-    if (showBookmarkNote) {
-        BookmarkDialog(
-            title = stringResource(R.string.player_add_bookmark),
-            initialTitle = null,
-            initialNote = null,
-            showTitle = false,
-            onDismiss = { showBookmarkNote = false },
-            onSave = { _, note -> actions.onAddBookmark(note); showBookmarkNote = false },
+}
+
+/** Slider custom actions: skip and chapter jumps without dragging (Appendix 2 §15). */
+@Composable
+private fun sliderActions(state: PlayerUiState, actions: NowPlayingActions, previousChapter: () -> Unit): List<CustomAccessibilityAction> {
+    val back = (state.skipBackMs / 1_000).toInt()
+    val forward = (state.skipForwardMs / 1_000).toInt()
+    val backLabel = pluralStringResource(R.plurals.player_rewind_seconds, back, back)
+    val forwardLabel = pluralStringResource(R.plurals.player_forward_seconds, forward, forward)
+    val previous = stringResource(R.string.player_previous_chapter)
+    val next = stringResource(R.string.player_next_chapter)
+    return remember(backLabel, forwardLabel, previous, next, actions) {
+        listOf(
+            CustomAccessibilityAction(backLabel) { actions.onSkipBack(); true },
+            CustomAccessibilityAction(forwardLabel) { actions.onSkipForward(); true },
+            CustomAccessibilityAction(previous) { previousChapter(); true },
+            CustomAccessibilityAction(next) { actions.onNextChapter(); true },
         )
     }
 }
 
+/**
+ * Stage background (Appendix 3 §3.7): the blurred cover at 55 % under a gradient of absolute
+ * tones of the cover's hue, plus a 20 % scrim behind the lower 55 %. Black stage: flat black
+ * with a faint cover-colour glow behind the cover.
+ */
 @Composable
-private fun StageBackground(coverUri: String?, dominant: Color) {
+private fun StageBackground(coverUri: String?, stage: StageColors) {
+    if (stage.isBlack) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(stage.glow, Color.Transparent))))
+        return
+    }
+    Box(Modifier.fillMaxSize().background(stage.bottom))
     if (coverUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        CoverBackdrop(coverUri, Modifier.fillMaxSize().blur(72.dp))
+        CoverBackdrop(coverUri, Modifier.fillMaxSize().blur(72.dp).alpha(StageDefaults.BLUR_ALPHA))
     }
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                0f to lerp(dominant, Color.Black, 0.15f).copy(alpha = 0.82f),
-                0.55f to lerp(dominant, Color.Black, 0.55f).copy(alpha = 0.92f),
-                1f to Color.Black.copy(alpha = 0.96f),
+                0f to stage.top.copy(alpha = 0.86f),
+                0.45f to stage.mid.copy(alpha = 0.90f),
+                1f to stage.bottom.copy(alpha = 0.96f),
             ),
         ),
     )
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.weight(0.45f))
+        Box(Modifier.fillMaxWidth().weight(0.55f).background(stage.scrim))
+    }
 }
 
+/** Collapse · state glyphs · audio output · ⋮ (rare actions only). */
 @Composable
-private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions, textVisible: Boolean, onCarMode: () -> Unit) {
+private fun TopBar(
+    state: PlayerUiState,
+    stage: StageColors,
+    textVisible: Boolean,
+    onCollapse: () -> Unit,
+    onRepeatChapter: (Boolean) -> Unit,
+    onShowText: (Boolean) -> Unit,
+    onCarMode: () -> Unit,
+    onOpenBook: (Long) -> Unit,
+) {
     val context = LocalContext.current
+    val now = state.nowPlaying
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = actions.onCollapse) {
+    val repeat = now?.repeatChapter == true
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onCollapse) {
             ChapterIconImage(ChapterIcons.ExpandMore, contentDescription = stringResource(R.string.player_collapse))
         }
         Spacer(Modifier.weight(1f))
-        Text(stringResource(R.string.player_now_playing), style = ChapterTheme.typography.label, color = stage.muted)
+        if (repeat) {
+            ChapterIconImage(ChapterIcons.Repeat, contentDescription = stringResource(R.string.cd_repeat_chapter_on), tint = stage.muted, modifier = Modifier.size(18.dp))
+        }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { OutputSwitcher.show(context) }) {
             ChapterIconImage(ChapterIcons.Devices, contentDescription = stringResource(R.string.cd_output_switcher))
@@ -281,32 +519,44 @@ private fun TopBar(state: PlayerUiState, stage: StageColors, actions: NowPlaying
             IconButton(onClick = { menu = true }) {
                 ChapterIconImage(ChapterIcons.MoreVert, contentDescription = stringResource(R.string.cd_player_menu))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
-                val repeat = state.nowPlaying?.repeatChapter == true
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.player_repeat_chapter), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-                    trailingIcon = { if (repeat) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accentText) },
-                    onClick = { menu = false; actions.onRepeatChapter(!repeat) },
-                )
-                CheckItem(stringResource(R.string.player_show_text), textVisible) { menu = false; actions.onShowText(!textVisible) }
-                CheckItem(stringResource(R.string.player_skip_silence), state.skipSilence) { menu = false; actions.onSkipSilence(!state.skipSilence) }
-                CheckItem(stringResource(R.string.player_voice_boost), state.voiceBoostDb > 0) { menu = false; actions.onVoiceBoost(state.voiceBoostDb == 0) }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.player_car_mode), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-                    onClick = { menu = false; onCarMode() },
-                )
-                state.nowPlaying?.bookId?.let { id ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.player_go_to_book), style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-                        onClick = { menu = false; actions.onOpenBook(id) },
-                    )
+            ChapterStageTheme {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
+                    CheckItem(stringResource(R.string.player_show_text), textVisible) { menu = false; onShowText(!textVisible) }
+                    CheckItem(stringResource(R.string.player_repeat_chapter), repeat) { menu = false; onRepeatChapter(!repeat) }
+                    MenuItem(stringResource(R.string.player_car_mode)) { menu = false; onCarMode() }
+                    now?.bookId?.let { id -> MenuItem(stringResource(R.string.player_go_to_book)) { menu = false; onOpenBook(id) } }
+                    if (now != null) {
+                        val text = stringResource(R.string.player_share_text, now.bookTitle, formatClock(now.globalPositionMs))
+                        val chooserTitle = stringResource(R.string.player_share_position)
+                        MenuItem(chooserTitle) {
+                            menu = false
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            context.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private const val COVER_WIDTH_FRACTION = 0.82f
+@Composable
+private fun MenuItem(label: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
+        trailingIcon = { if (checked) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accentText) },
+        onClick = onClick,
+        modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
+    )
+}
 
 /** Cover: swipe left → next chapter, swipe right → previous chapter. */
 @Composable
@@ -337,197 +587,263 @@ private fun SwipeableCover(state: PlayerUiState, actions: NowPlayingActions, mod
     )
 }
 
+/**
+ * Chapter title first (A4 #22): `displayTitle` with step-based auto-size, then "Book · Author"
+ * (tap = go to book). Books without chapters: book title, then author. [leading] is the compact
+ * cover on short screens.
+ */
 @Composable
-private fun Titles(state: PlayerUiState, stage: StageColors) {
-    val now = state.nowPlaying
-    Text(
-        now?.bookTitle ?: stringResource(R.string.player_nothing_playing),
-        style = ChapterTheme.typography.displayTitle, color = stage.content,
-        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-    )
-    now?.author?.let { Text(it, style = ChapterTheme.typography.listSubtitle, color = stage.muted, maxLines = 1) }
-    val chapter = state.currentChapter
-    val title = chapter?.title ?: now?.chapterTitle ?: return
-    val count = state.chapters.size.takeIf { it > 0 } ?: now?.chapterCount ?: 0
-    val number = (if (chapter != null) state.currentChapterIndex else now?.chapterIndex ?: 0) + 1
-    val minutesLeft = ((state.chapterDurationMs - state.chapterPositionMs).coerceAtLeast(0) / 60_000).toInt()
-    // TalkBack: "Chapter 4 of 23, 12 minutes left"
-    val spoken = stringResource(R.string.player_chapter_of, number, count) + ", " +
-        pluralStringResource(R.plurals.player_minutes_left, minutesLeft, minutesLeft)
-    Text(
-        title,
-        style = ChapterTheme.typography.label,
-        color = stage.content,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 6.dp).semantics { contentDescription = "$title, $spoken" },
-    )
-}
-
-/** Slider + time labels. Tap the labels to switch chapter ↔ whole-book progress. Remaining time accounts for speed. */
-@Composable
-private fun ProgressSection(state: PlayerUiState, stage: StageColors, onSeek: (Long) -> Unit) {
-    val now = state.nowPlaying
-    var bookMode by rememberSaveable { mutableStateOf(false) }
-    val chapterStart = state.currentChapter?.globalStartMs ?: 0
-    val start = if (bookMode) 0 else chapterStart
-    val length = (if (bookMode) now?.totalDurationMs else state.chapterDurationMs)?.coerceAtLeast(1) ?: 1
-    val position = ((now?.globalPositionMs ?: 0) - start).coerceIn(0, length)
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val shown = dragging ?: (position.toFloat() / length)
-    val speed = now?.speed ?: 1f
-    val shownMs = (shown * length).toLong()
-
-    val sliderLabel = stringResource(R.string.cd_seek_slider)
-    Slider(
-        value = shown.coerceIn(0f, 1f),
-        onValueChange = { dragging = it },
-        onValueChangeFinished = {
-            dragging?.let { onSeek(start + (it * length).toLong()) }
-            dragging = null
-        },
-        enabled = now != null,
-        colors = SliderDefaults.colors(thumbColor = stage.content, activeTrackColor = stage.content, inactiveTrackColor = stage.track),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = sliderLabel },
-    )
-    val toggleLabel = stringResource(R.string.cd_toggle_progress_mode)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(ChapterTheme.shapes.pill)
-            .clickable { bookMode = !bookMode }
-            .semantics { contentDescription = toggleLabel; role = Role.Switch }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(formatClock(shownMs), style = ChapterTheme.typography.time, color = stage.muted)
-        Spacer(Modifier.weight(1f))
-        Text(stringResource(if (bookMode) R.string.player_mode_book else R.string.player_mode_chapter), style = ChapterTheme.typography.caption, color = stage.content)
-        Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(R.string.player_time_remaining, formatClock(Speed.remainingAtSpeed(length - shownMs, speed))),
-            style = ChapterTheme.typography.time, color = stage.muted,
-        )
-    }
-}
-
-@Composable
-private fun TransportRow(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
-    val isPlaying = state.nowPlaying?.isPlaying == true
-    val backSeconds = (state.skipBackMs / 1_000).toInt()
-    val forwardSeconds = (state.skipForwardMs / 1_000).toInt()
-    val haptics = ChapterTheme.haptics
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        TransportButton(ChapterIcons.SkipPrevious, stringResource(R.string.player_previous_chapter), { haptics.skip(); actions.onPreviousChapter() })
-        TransportButton(skipBackIcon(backSeconds), pluralStringResource(R.plurals.player_rewind_seconds, backSeconds, backSeconds), { haptics.skip(); actions.onSkipBack() })
-        FilledIconButton(
-            onClick = { if (isPlaying) haptics.pause() else haptics.play(); actions.onPlayPause() },
-            modifier = Modifier.size(76.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = stage.content, contentColor = stage.playIcon),
-        ) {
-            ChapterIconImage(
-                if (isPlaying) ChapterIcons.Pause else ChapterIcons.Play,
-                contentDescription = stringResource(if (isPlaying) R.string.player_pause else R.string.player_play),
-                modifier = Modifier.size(40.dp),
-            )
-        }
-        TransportButton(skipForwardIcon(forwardSeconds), pluralStringResource(R.plurals.player_forward_seconds, forwardSeconds, forwardSeconds), { haptics.skip(); actions.onSkipForward() })
-        TransportButton(ChapterIcons.SkipNext, stringResource(R.string.player_next_chapter), { haptics.skip(); actions.onNextChapter() })
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SecondaryRow(
-    speed: Float,
-    sleepLabel: String?,
+private fun TitleBlock(
+    state: PlayerUiState,
     stage: StageColors,
-    onSpeed: () -> Unit,
-    onSleep: () -> Unit,
-    onBookmark: () -> Unit,
-    onBookmarkWithNote: () -> Unit,
-    onChapters: () -> Unit,
+    largeFont: Boolean,
+    onOpenBook: (() -> Unit)?,
+    leading: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
-    val speedText = formatSpeed(speed)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        val speedLabel = stringResource(R.string.cd_speed, speedText)
-        Surface(
-            onClick = onSpeed,
-            shape = ChapterTheme.shapes.pill,
-            color = stage.chip,
-            contentColor = stage.content,
-            modifier = Modifier.sizeIn(minHeight = 48.dp, minWidth = 72.dp).semantics { contentDescription = speedLabel },
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(stringResource(R.string.player_speed_value, speedText), style = ChapterTheme.typography.time.copy(textDirection = TextDirection.Ltr))
+    val now = state.nowPlaying
+    val hasChapters = state.chapters.size > 1 || (state.chapters.isEmpty() && (now?.chapterCount ?: 0) > 1)
+    val number = (if (state.currentChapter != null) state.currentChapterIndex else now?.chapterIndex ?: 0) + 1
+    val count = state.chapters.size.takeIf { it > 0 } ?: now?.chapterCount ?: 0
+    val chapterTitle = state.currentChapter?.title ?: now?.chapterTitle ?: stringResource(R.string.player_chapter_fallback, number)
+    val primary = when {
+        now == null -> stringResource(R.string.player_nothing_playing)
+        hasChapters -> chapterTitle
+        else -> now.bookTitle
+    }
+    val secondary = when {
+        now == null -> null
+        hasChapters -> now.author?.let { stringResource(R.string.player_book_author, now.bookTitle, it) } ?: now.bookTitle
+        else -> now.author
+    }
+    val minutesLeft = ((state.chapterDurationMs - state.chapterPositionMs).coerceAtLeast(0) / 60_000).toInt()
+    // TalkBack: "The Storm, Chapter 3 of 4, 12 minutes left"
+    val spoken = if (hasChapters) {
+        "$primary, " + stringResource(R.string.player_chapter_of, number, count) + ", " +
+            pluralStringResource(R.plurals.player_minutes_left, minutesLeft, minutesLeft)
+    } else {
+        primary
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(16.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            BasicText(
+                text = primary,
+                style = ChapterTheme.typography.displayTitle.copy(color = stage.content, textAlign = TextAlign.Start),
+                maxLines = if (largeFont || leading != null) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 17.sp, maxFontSize = 24.sp, stepSize = 1.sp),
+                modifier = Modifier.semantics { contentDescription = spoken },
+            )
+            if (secondary != null) {
+                val goLabel = stringResource(R.string.cd_go_to_book, secondary)
+                Text(
+                    secondary,
+                    style = ChapterTheme.typography.listSubtitle,
+                    color = stage.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .then(if (onOpenBook != null) Modifier.clickable(onClick = onOpenBook).semantics { contentDescription = goLabel } else Modifier),
+                )
             }
         }
-        SleepChip(sleepLabel, stage, onSleep)
-        val bookmarkLabel = stringResource(R.string.cd_add_bookmark)
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(ChapterTheme.shapes.pill)
-                .combinedClickable(onClick = onBookmark, onLongClick = onBookmarkWithNote, onClickLabel = bookmarkLabel)
-                .semantics { contentDescription = bookmarkLabel; role = Role.Button },
-            contentAlignment = Alignment.Center,
-        ) {
-            ChapterIconImage(ChapterIcons.Bookmark, contentDescription = null)
-        }
-        TransportButton(ChapterIcons.QueueMusic, stringResource(R.string.cd_chapters), onChapters)
     }
 }
 
+/** Error: message + Try again in place of the time row (the dock stays usable). */
 @Composable
-private fun CheckItem(label: String, checked: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label, style = ChapterTheme.typography.body, color = ChapterTheme.colors.onSurface) },
-        trailingIcon = { if (checked) ChapterIconImage(ChapterIcons.Check, contentDescription = null, tint = ChapterTheme.colors.accentText) },
-        onClick = onClick,
-        modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
-    )
+private fun ProblemBlock(problem: PlaybackProblem, stage: StageColors, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(problem.messageRes),
+            style = ChapterTheme.typography.caption,
+            color = stage.content,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        PillButton(stringResource(R.string.player_try_again), onRetry)
+    }
 }
 
-/** Timer icon when off; the remaining time (or "End of chapter") in a chip when running. */
+/** Finished: the cover zone shows "You finished this book", Start again and the next book. */
 @Composable
-private fun SleepChip(label: String?, stage: StageColors, onClick: () -> Unit) {
-    val description = if (label == null) stringResource(R.string.cd_sleep_timer_off) else stringResource(R.string.cd_sleep_timer_on, label)
-    Surface(
-        onClick = onClick,
-        shape = ChapterTheme.shapes.pill,
-        color = if (label == null) Color.Transparent else stage.chip,
-        contentColor = stage.content,
-        modifier = Modifier.sizeIn(minHeight = 48.dp, minWidth = 48.dp).semantics { contentDescription = description },
+private fun FinishedBlock(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
+    Column(
+        Modifier.fillMaxHeight(),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ChapterIconImage(ChapterIcons.Bedtime, contentDescription = null, modifier = Modifier.size(22.dp))
-            if (label != null) Text(label, style = ChapterTheme.typography.time)
+        Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.displayTitle, color = stage.content, textAlign = TextAlign.Center)
+        PillButton(stringResource(R.string.player_start_again), actions.onRestart)
+        state.nextInSeries?.let { next ->
+            Text(
+                stringResource(R.string.player_next_in_series, next.title),
+                style = ChapterTheme.typography.body,
+                color = stage.muted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+            PillButton(stringResource(R.string.player_play_next_in_series), actions.onPlayNextInSeries)
         }
     }
 }
 
-internal fun skipBackIcon(seconds: Int): ChapterIcon = when (seconds) {
-    10 -> ChapterIcons.Replay10
-    30 -> ChapterIcons.Replay30
-    else -> ChapterIcons.Replay
-}
-
-internal fun skipForwardIcon(seconds: Int): ChapterIcon = when (seconds) {
-    10 -> ChapterIcons.Forward10
-    30 -> ChapterIcons.Forward30
-    else -> ChapterIcons.Forward
-}
-
+/** Speed · Sleep · Bookmark · Chapters · Sound (Appendix 2 §3). */
 @Composable
-private fun TransportButton(icon: ChapterIcon, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
-        ChapterIconImage(icon, contentDescription = description, modifier = Modifier.size(30.dp))
+private fun Dock(
+    state: PlayerUiState,
+    stage: StageColors,
+    largeFont: Boolean,
+    hasChapters: Boolean,
+    bookmarkFilled: Boolean,
+    onSpeed: () -> Unit,
+    onSpeedLong: () -> Unit,
+    onSpeedPreview: (Float?) -> Unit,
+    onSpeedCommit: (Float) -> Unit,
+    onSleep: () -> Unit,
+    onSleepLong: () -> Unit,
+    onBookmark: () -> Unit,
+    onBookmarkLong: () -> Unit,
+    onChapters: () -> Unit,
+    onChaptersLong: () -> Unit,
+    onSound: () -> Unit,
+    onSoundLong: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val now = state.nowPlaying
+    val haptics = ChapterTheme.haptics
+    val speed = now?.speed ?: 1f
+    val currentSpeed by rememberUpdatedState(speed)
+    val speedText = formatSpeed(speed)
+    val customSpeed = abs(speed - 1f) > 0.001f
+    val showLabel = !largeFont
+    val toggleTarget = formatSpeed(if (customSpeed) 1f else state.lastCustomSpeed)
+
+    val up = stringResource(R.string.cd_speed_up)
+    val down = stringResource(R.string.cd_speed_down)
+    val reset = stringResource(R.string.cd_speed_reset)
+    val toggle = stringResource(R.string.cd_speed_toggle, toggleTarget)
+    val speedActions = remember(speed, up, down, reset, toggle) {
+        listOf(
+            CustomAccessibilityAction(up) { onSpeedCommit(Speed.stepUp(speed)); true },
+            CustomAccessibilityAction(down) { onSpeedCommit(Speed.stepDown(speed)); true },
+            CustomAccessibilityAction(reset) { onSpeedCommit(1f); true },
+        )
+    }
+
+    val sleepLabel = sleepChipLabel(state.sleepTimer)
+    val sleepRemaining = rememberSleepRemaining(state.sleepTimer)
+    val sleepValue = when (val timer = state.sleepTimer) {
+        SleepTimerState.Off -> null
+        SleepTimerState.EndOfChapter -> stringResource(R.string.sleep_end_of_chapter_short)
+        is SleepTimerState.Countdown -> {
+            val ms = sleepRemaining ?: timer.remainingMs
+            if (ms >= 60_000) stringResource(R.string.sleep_minutes_short, ceil(ms / 60_000.0).toInt()) else formatClock(ms)
+        }
+    }
+    val sleepProgress = when (val timer = state.sleepTimer) {
+        is SleepTimerState.Countdown -> ((sleepRemaining ?: timer.remainingMs).toFloat() / timer.totalMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+        SleepTimerState.EndOfChapter -> 1f
+        SleepTimerState.Off -> null
+    }
+    val sleepDescription = if (sleepLabel == null) stringResource(R.string.cd_sleep_timer_off) else stringResource(R.string.cd_sleep_timer_on, sleepLabel)
+    val sleepActionLabel = if (state.sleepTimer == SleepTimerState.Off) {
+        stringResource(R.string.cd_sleep_start_default, state.sleepDefaultMinutes)
+    } else {
+        stringResource(R.string.cd_sleep_turn_off)
+    }
+
+    val bookmarkNote = stringResource(R.string.cd_bookmark_with_note)
+    val showBookmarks = stringResource(R.string.cd_show_bookmarks)
+    val skipSilence = stringResource(R.string.cd_toggle_skip_silence)
+
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        DockSlot(
+            label = stringResource(R.string.dock_speed),
+            value = stringResource(R.string.player_speed_value, speedText).takeIf { customSpeed },
+            description = stringResource(R.string.cd_speed, speedText),
+            stage = stage,
+            showLabel = showLabel,
+            onClick = onSpeed,
+            onLongClick = onSpeedLong,
+            longClickLabel = toggle,
+            accessibilityActions = speedActions + CustomAccessibilityAction(toggle) { onSpeedLong(); true },
+            modifier = Modifier.weight(1f).speedDrag(now != null, { currentSpeed }, haptics, onSpeedPreview, onSpeedCommit),
+        ) { DockIcon(ChapterIcons.Speed) }
+        DockSlot(
+            label = stringResource(R.string.dock_sleep),
+            value = sleepValue,
+            description = sleepDescription,
+            stage = stage,
+            showLabel = showLabel,
+            onClick = onSleep,
+            onLongClick = onSleepLong,
+            longClickLabel = sleepActionLabel,
+            accessibilityActions = listOf(CustomAccessibilityAction(sleepActionLabel) { onSleepLong(); true }),
+            modifier = Modifier.weight(1f),
+        ) { SleepGlyph(ChapterIcons.Bedtime, sleepProgress, stage) }
+        DockSlot(
+            label = stringResource(R.string.dock_bookmark),
+            value = null,
+            description = stringResource(R.string.cd_add_bookmark),
+            stage = stage,
+            showLabel = showLabel,
+            onClick = onBookmark,
+            onLongClick = onBookmarkLong,
+            longClickLabel = bookmarkNote,
+            accessibilityActions = listOf(CustomAccessibilityAction(bookmarkNote) { onBookmarkLong(); true }),
+            modifier = Modifier.weight(1f),
+        ) { DockIcon(if (bookmarkFilled) ChapterIcons.BookmarkFilled else ChapterIcons.Bookmark) }
+        DockSlot(
+            label = stringResource(if (hasChapters) R.string.dock_chapters else R.string.dock_bookmarks),
+            value = null,
+            description = stringResource(R.string.cd_chapters),
+            stage = stage,
+            showLabel = showLabel,
+            onClick = onChapters,
+            onLongClick = onChaptersLong,
+            longClickLabel = showBookmarks,
+            accessibilityActions = listOf(CustomAccessibilityAction(showBookmarks) { onChaptersLong(); true }),
+            modifier = Modifier.weight(1f),
+        ) { DockIcon(if (hasChapters) ChapterIcons.QueueMusic else ChapterIcons.Bookmarks) }
+        DockSlot(
+            label = stringResource(R.string.dock_sound),
+            value = null,
+            description = stringResource(if (state.anySoundEffect) R.string.cd_sound_on else R.string.cd_sound),
+            stage = stage,
+            showLabel = showLabel,
+            onClick = onSound,
+            onLongClick = onSoundLong,
+            longClickLabel = skipSilence,
+            accessibilityActions = listOf(CustomAccessibilityAction(skipSilence) { onSoundLong(); true }),
+            dot = state.anySoundEffect,
+            modifier = Modifier.weight(1f),
+        ) { DockIcon(ChapterIcons.GraphicEq) }
     }
 }
 
 /** "1.25", "1.5", "2" — no trailing zeros. */
 internal fun formatSpeed(speed: Float): String =
     java.math.BigDecimal(Speed.normalize(speed).toDouble()).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+internal fun skipBackIcon(seconds: Int): com.audio.nplayer.core.designsystem.icon.ChapterIcon = when (seconds) {
+    10 -> ChapterIcons.Replay10
+    30 -> ChapterIcons.Replay30
+    else -> ChapterIcons.Replay
+}
+
+internal fun skipForwardIcon(seconds: Int): com.audio.nplayer.core.designsystem.icon.ChapterIcon = when (seconds) {
+    10 -> ChapterIcons.Forward10
+    30 -> ChapterIcons.Forward30
+    else -> ChapterIcons.Forward
+}
 
 @PreviewLightDark
 @Composable

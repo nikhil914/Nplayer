@@ -23,9 +23,6 @@
     <string name="player_play_next_in_series">Play next book</string>
 
     <string name="player_time_remaining">-%1$s</string>
-    <string name="player_mode_chapter">Chapter</string>
-    <string name="player_mode_book">Book</string>
-    <string name="cd_toggle_progress_mode">Switch between chapter and whole-book progress</string>
     <string name="cd_seek_slider">Playback position</string>
 
     <string name="player_speed">Speed</string>
@@ -40,7 +37,7 @@
     <string name="player_add_bookmark">Add bookmark</string>
     <string name="cd_add_bookmark">Add bookmark. Long press to add with a note.</string>
     <string name="player_bookmark_added">Bookmark added</string>
-    <string name="player_bookmarks_empty">No bookmarks yet. Tap the bookmark button while listening.</string>
+    <string name="player_bookmarks_empty">No bookmarks yet. Tap Bookmark while listening, or press and hold it to add a note.</string>
     <string name="player_bookmark_title">Title</string>
     <string name="player_bookmark_note">Note</string>
     <string name="player_bookmark_edit">Edit bookmark</string>
@@ -104,4 +101,70 @@
     <string name="text_needs_language_pack">Download the offline speech pack for %1$s. Your phone downloads it; Chapter stays offline.</string>
     <string name="text_download_pack">Download</string>
     <string name="player_problem_network">Can\'t reach your server. Check the connection and try again.</string>
+
+    <!-- M15: Now Playing redesign -->
+    <string name="player_chapter_fallback">Chapter %1$d</string>
+    <string name="player_book_author">%1$s · %2$s</string>
+    <string name="cd_go_to_book">%1$s. Opens the book.</string>
+    <string name="player_whole_book">Whole book</string>
+    <string name="cd_book_strip">%1$s, %2$s. Opens chapters.</string>
+    <string name="player_scrub_half">Half-speed scrubbing</string>
+    <string name="player_scrub_quarter">Quarter-speed scrubbing</string>
+    <string name="cd_back_2_min">Back 2 minutes</string>
+    <string name="cd_forward_2_min">Forward 2 minutes</string>
+    <string name="player_back_to_chapter_start">Back to start of chapter</string>
+    <string name="player_share_position">Share position</string>
+    <string name="player_share_text">%1$s — %2$s</string>
+    <string name="cd_repeat_chapter_on">Repeat chapter is on</string>
+
+    <string name="dock_speed">Speed</string>
+    <string name="dock_sleep">Sleep</string>
+    <string name="dock_bookmark">Bookmark</string>
+    <string name="dock_chapters">Chapters</string>
+    <string name="dock_bookmarks">Bookmarks</string>
+    <string name="dock_sound">Sound</string>
+    <string name="cd_sound">Sound. Press and hold to turn skip silence on or off.</string>
+    <string name="cd_sound_on">Sound, effects on. Press and hold to turn skip silence on or off.</string>
+    <string name="sleep_minutes_short">%1$dm</string>
+    <string name="cd_sleep_start_default">Start a %1$d-minute sleep timer</string>
+    <string name="cd_sleep_turn_off">Turn off sleep timer</string>
+    <string name="cd_speed_up">Increase speed</string>
+    <string name="cd_speed_down">Decrease speed</string>
+    <string name="cd_speed_reset">Reset to 1×</string>
+    <string name="cd_speed_toggle">Switch between 1× and %1$s×</string>
+    <string name="cd_bookmark_with_note">Add bookmark with a note</string>
+    <string name="cd_show_bookmarks">Show bookmarks</string>
+    <string name="cd_toggle_skip_silence">Turn skip silence on or off</string>
+
+    <string name="pill_bookmark_added">Bookmark added at %1$s</string>
+    <string name="pill_add_note">Add note</string>
+    <string name="pill_speed">Speed %1$s×</string>
+    <string name="pill_sleep_started">Sleep timer on · %1$d min</string>
+    <string name="pill_sleep_off">Sleep timer off</string>
+    <string name="pill_skip_silence_on">Skip silence on</string>
+    <string name="pill_skip_silence_off">Skip silence off</string>
+
+    <string name="player_speed_all_books">All books</string>
+    <string name="cd_close">Close</string>
+
+    <string name="sound_title_all">Sound (all books)</string>
+    <string name="sound_reset">Reset</string>
+    <string name="sound_mono">Mono audio</string>
+    <string name="sound_on">On</string>
+    <string name="sound_off">Off</string>
+    <string name="sound_db">+%1$d dB</string>
+    <string name="sound_equalizer">Equalizer</string>
+    <string name="eq_voice">Voice clarity</string>
+    <string name="eq_less_bass">Less bass</string>
+    <string name="eq_car">Car</string>
+    <string name="eq_less_hiss">Less hiss</string>
+
+    <string name="chapters_all">All</string>
+    <string name="chapters_search">Search chapters and bookmarks</string>
+    <string name="chapters_now">Now</string>
+    <string name="chapters_no_match">Nothing matches.</string>
+    <string name="cd_timeline_chapter">Chapter %1$d of %2$d, %3$s, %4$s</string>
+    <string name="cd_timeline_bookmark">Bookmark at %1$s, %2$s</string>
+    <string name="cd_chapter_played">played</string>
+    <string name="note_hint">Note (optional)</string>
 </resources>

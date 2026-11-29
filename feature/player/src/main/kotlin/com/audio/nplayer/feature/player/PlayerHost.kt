@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +77,8 @@ fun PlayerHost(
     val dragOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val stagePill = rememberStagePillState()
+    val expandedNow by rememberUpdatedState(expanded)
     val resources = LocalResources.current
     val now = state.nowPlaying
 
@@ -92,8 +95,14 @@ fun PlayerHost(
     LaunchedEffect(viewModel, resources) {
         viewModel.seekJumps.collect { jump ->
             snackbar.currentSnackbarData?.dismiss()
+            val message = resources.getString(R.string.player_jumped_to, formatClock(jump.toGlobalMs))
+            if (expandedNow) {
+                // On Now Playing the undo sits in the pill above the dock, not over it.
+                stagePill.show(message, resources.getString(R.string.player_undo)) { viewModel.undo(jump) }
+                return@collect
+            }
             val result = snackbar.showSnackbar(
-                message = resources.getString(R.string.player_jumped_to, formatClock(jump.toGlobalMs)),
+                message = message,
                 actionLabel = resources.getString(R.string.player_undo),
                 duration = SnackbarDuration.Short,
             )
@@ -107,12 +116,14 @@ fun PlayerHost(
             onPlayPause = viewModel::playPause,
             onSkipBack = viewModel::skipBack,
             onSkipForward = viewModel::skipForward,
+            onSeekBy = viewModel::seekBy,
             onNextChapter = viewModel::nextChapter,
             onPreviousChapter = viewModel::previousChapter,
             onSeek = viewModel::seekTo,
             onChapter = viewModel::playChapter,
             onBookmark = viewModel::playBookmark,
             onSpeed = viewModel::setSpeed,
+            onSpeedScope = viewModel::setSpeedScopeAllBooks,
             onAddBookmark = viewModel::addBookmark,
             onEditBookmark = viewModel::updateBookmark,
             onDeleteBookmark = viewModel::deleteBookmark,
@@ -120,8 +131,14 @@ fun PlayerHost(
             onPlayNextInSeries = { viewModel.playNextInSeries() },
             onRepeatChapter = viewModel::setRepeatChapter,
             onOpenBook = { id -> expanded = false; onOpenBook(id) },
-            onSkipSilence = viewModel::setSkipSilence,
-            onVoiceBoost = viewModel::setVoiceBoost,
+            onRestoreSleep = viewModel::restoreSleepTimer,
+            sound = SoundActions(
+                onSkipSilence = viewModel::setSkipSilence,
+                onMono = viewModel::setMonoAudio,
+                onVoiceBoost = viewModel::setVoiceBoostDb,
+                onEqualizer = viewModel::setEqualizer,
+                onReset = viewModel::resetSound,
+            ),
             onShowText = viewModel::setTextVisible,
             onTextRetry = viewModel::retryText,
             onTextDownload = viewModel::downloadTextLanguage,
@@ -167,6 +184,7 @@ fun PlayerHost(
                         actions = actions,
                         transcript = transcript,
                         coverModifier = coverTarget,
+                        pill = stagePill,
                         modifier = Modifier
                             .offset { IntOffset(0, dragOffset.value.roundToInt()) }
                             .draggable(

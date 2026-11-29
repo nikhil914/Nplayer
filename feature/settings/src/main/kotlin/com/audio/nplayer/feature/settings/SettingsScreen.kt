@@ -57,6 +57,7 @@ internal class SettingsCallbacks(
     val onRescanOnStart: (Boolean) -> Unit = {},
     val onThemeMode: (ThemeMode) -> Unit = {},
     val onTrueBlack: (Boolean) -> Unit = {},
+    val onBlackStage: (Boolean) -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
     val onDefaultSpeed: (Float) -> Unit = {},
     val onSkipBack: (Long) -> Unit = {},
@@ -120,6 +121,7 @@ internal fun SettingsRoute(navigation: SettingsNavigation, viewModel: SettingsVi
             onRescanOnStart = viewModel::setRescanOnStart,
             onThemeMode = viewModel::setThemeMode,
             onTrueBlack = viewModel::setTrueBlack,
+            onBlackStage = viewModel::setBlackStage,
             onDynamicColor = viewModel::setDynamicColor,
             onDefaultSpeed = viewModel::setDefaultSpeed,
             onSkipBack = viewModel::setSkipBack,
@@ -356,6 +358,14 @@ private fun DisplayGroup(state: SettingsUiState, callbacks: SettingsCallbacks, o
                 checked = display.dynamicColor && dynamicSupported,
                 onCheckedChange = callbacks.onDynamicColor,
                 enabled = dynamicSupported,
+            )
+        }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.settings_black_stage),
+                summary = stringResource(R.string.settings_black_stage_summary),
+                checked = display.blackStage,
+                onCheckedChange = callbacks.onBlackStage,
             )
         }
     }

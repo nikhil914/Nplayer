@@ -37,6 +37,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
                 themeMode = prefs[Keys.THEME_MODE].toThemeMode(),
                 trueBlack = prefs[Keys.TRUE_BLACK] ?: false,
                 dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+                blackStage = prefs[Keys.BLACK_STAGE] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -183,6 +184,18 @@ internal class PreferencesSettingsRepository @Inject constructor(
 
     override suspend fun setDynamicColor(enabled: Boolean) = edit { it[Keys.DYNAMIC_COLOR] = enabled }
 
+    override suspend fun setBlackStage(enabled: Boolean) = edit { it[Keys.BLACK_STAGE] = enabled }
+
+    override val speedMemory: Flow<SpeedMemory> = dataStore.data
+        .map { SpeedMemory(lastCustomSpeed = it[Keys.LAST_CUSTOM_SPEED] ?: SpeedMemory().lastCustomSpeed, allBooks = it[Keys.SPEED_ALL_BOOKS] ?: false) }
+        .distinctUntilChanged()
+
+    override suspend fun updateSpeedMemory(change: (SpeedMemory) -> SpeedMemory) = edit { prefs ->
+        val m = change(SpeedMemory(prefs[Keys.LAST_CUSTOM_SPEED] ?: SpeedMemory().lastCustomSpeed, prefs[Keys.SPEED_ALL_BOOKS] ?: false))
+        prefs[Keys.LAST_CUSTOM_SPEED] = m.lastCustomSpeed
+        prefs[Keys.SPEED_ALL_BOOKS] = m.allBooks
+    }
+
     override suspend fun setOnboardingCompleted(completed: Boolean) =
         edit { it[Keys.ONBOARDING_COMPLETED] = completed }
 
@@ -204,6 +217,9 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val THEME_MODE = stringPreferencesKey("display_theme_mode")
         val TRUE_BLACK = booleanPreferencesKey("display_true_black")
         val DYNAMIC_COLOR = booleanPreferencesKey("display_dynamic_color")
+        val BLACK_STAGE = booleanPreferencesKey("display_black_stage")
+        val LAST_CUSTOM_SPEED = floatPreferencesKey("player_last_custom_speed")
+        val SPEED_ALL_BOOKS = booleanPreferencesKey("player_speed_all_books")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val DEFAULT_SPEED = floatPreferencesKey("playback_default_speed")
         val AUTO_REWIND = stringPreferencesKey("playback_auto_rewind")

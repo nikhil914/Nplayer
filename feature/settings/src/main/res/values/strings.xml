@@ -43,6 +43,8 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_true_black">True black</string>
+    <string name="settings_black_stage">Black player background</string>
+    <string name="settings_black_stage_summary">Now Playing uses plain black instead of the cover colour. Dimmer at night on AMOLED screens.</string>
     <string name="settings_true_black_summary">Pure black backgrounds in dark mode, for AMOLED screens</string>
     <string name="settings_dynamic_color">Dynamic colour</string>
     <string name="settings_dynamic_color_summary">Use colours from your wallpaper</string>

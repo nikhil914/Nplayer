@@ -110,9 +110,10 @@ fun ChapterSegmentedProgress(
     segmentEnds: List<Float>,
     modifier: Modifier = Modifier,
     finished: Boolean = false,
+    color: Color = if (finished) ChapterTheme.colors.tertiary else ChapterTheme.colors.accent,
+    trackColor: Color = ChapterTheme.colors.progressTrack,
 ) {
-    val colors = ChapterTheme.colors
-    val played = if (finished) colors.tertiary else colors.accent
+    val played = color
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(
         modifier
@@ -126,7 +127,7 @@ fun ChapterSegmentedProgress(
             val e = end.coerceIn(start, 1f)
             val visibleEnd = if (e < 1f) e - gap else e
             if (visibleEnd - start > gap) {
-                drawPill(start, visibleEnd, colors.progressTrack, rtl)
+                drawPill(start, visibleEnd, trackColor, rtl)
                 if (p > start) drawPill(start, minOf(p, visibleEnd), played, rtl)
                 start = e
             }

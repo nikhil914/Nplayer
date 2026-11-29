@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.database.repository.LibraryRepository
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.PlayerConnection
+import com.audio.nplayer.core.datastore.SpeedMemory
+import com.audio.nplayer.core.model.EqualizerPreset
 import com.audio.nplayer.core.model.PlaybackSettings
 import com.audio.nplayer.core.model.SleepSettings
 import com.audio.nplayer.core.model.SleepTimerState
@@ -43,6 +45,15 @@ data class PlayerUiState(
     val skipForwardMs: Long = PlaybackSettings().skipForwardMs,
     val skipSilence: Boolean = false,
     val voiceBoostDb: Int = 0,
+    val monoAudio: Boolean = false,
+    val equalizer: EqualizerPreset = EqualizerPreset.OFF,
+    /** "Black player background" (Settings › Display). */
+    val blackStage: Boolean = false,
+    val defaultSpeed: Float = 1f,
+    /** Long-press on Speed toggles between 1× and this. */
+    val lastCustomSpeed: Float = SpeedMemory().lastCustomSpeed,
+    /** The speed popover's remembered scope. */
+    val speedAllBooks: Boolean = false,
     /** Shown when the book has ended and the library has the next book of its series. */
     val nextInSeries: Book? = null,
 ) {
@@ -53,6 +64,9 @@ data class PlayerUiState(
         get() = (nowPlaying?.globalPositionMs ?: 0) - (currentChapter?.globalStartMs ?: 0)
 
     val chapterDurationMs: Long get() = currentChapter?.durationMs ?: (nowPlaying?.totalDurationMs ?: 0)
+
+    /** True when any sound effect differs from the plain default (dot on the Sound slot). */
+    val anySoundEffect: Boolean get() = skipSilence || voiceBoostDb > 0 || monoAudio || equalizer != EqualizerPreset.OFF
 }
 
 /** Shared by the mini player and Now Playing. Talks to playback only via [PlayerConnection]. */
@@ -72,8 +86,14 @@ class PlayerViewModel @Inject constructor(
         .distinctUntilChanged()
         .mapLatest { id -> id?.let { runCatching { repository.nextInSeries(it) }.getOrNull() } }
 
-    private val extras: Flow<PlayerExtras> = combine(connection.sleepTimer, settings.sleepSettings, settings.playbackSettings) { timer, sleep, playback ->
-        PlayerExtras(timer, sleep.defaultMinutes, playback.skipBackMs, playback.skipForwardMs, playback.skipSilence, playback.voiceBoostDb)
+    private val extras: Flow<PlayerExtras> = combine(
+        connection.sleepTimer,
+        settings.sleepSettings,
+        settings.playbackSettings,
+        settings.displaySettings,
+        settings.speedMemory,
+    ) { timer, sleep, playback, display, speed ->
+        PlayerExtras(timer, sleep.defaultMinutes, playback, display.blackStage, speed)
     }
 
     val uiState: StateFlow<PlayerUiState> = combine(
@@ -90,10 +110,16 @@ class PlayerViewModel @Inject constructor(
             currentChapterIndex = if (now == null) -1 else chapters.indexAtGlobal(now.globalPositionMs),
             sleepTimer = x.sleepTimer,
             sleepDefaultMinutes = x.sleepDefaultMinutes,
-            skipBackMs = x.skipBackMs,
-            skipForwardMs = x.skipForwardMs,
-            skipSilence = x.skipSilence,
-            voiceBoostDb = x.voiceBoostDb,
+            skipBackMs = x.playback.skipBackMs,
+            skipForwardMs = x.playback.skipForwardMs,
+            skipSilence = x.playback.skipSilence,
+            voiceBoostDb = x.playback.voiceBoostDb,
+            monoAudio = x.playback.monoAudio,
+            equalizer = x.playback.equalizer,
+            blackStage = x.blackStage,
+            defaultSpeed = x.playback.defaultSpeed,
+            lastCustomSpeed = x.speedMemory.lastCustomSpeed,
+            speedAllBooks = x.speedMemory.allBooks,
             nextInSeries = next,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerUiState())
@@ -101,10 +127,9 @@ class PlayerViewModel @Inject constructor(
     private data class PlayerExtras(
         val sleepTimer: SleepTimerState,
         val sleepDefaultMinutes: Int,
-        val skipBackMs: Long,
-        val skipForwardMs: Long,
-        val skipSilence: Boolean,
-        val voiceBoostDb: Int,
+        val playback: PlaybackSettings,
+        val blackStage: Boolean,
+        val speedMemory: SpeedMemory,
     )
 
     val seekJumps: Flow<SeekJump> = connection.seekJumps
@@ -153,7 +178,26 @@ class PlayerViewModel @Inject constructor(
     fun seekTo(globalMs: Long) = connection.seekToGlobal(globalMs)
     fun playChapter(chapter: Chapter) = connection.seekToGlobal(chapter.globalStartMs)
     fun playBookmark(bookmark: Bookmark) = connection.seekToGlobal(bookmark.globalPositionMs)
-    fun setSpeed(speed: Float, scope: SpeedScope) = connection.setSpeed(speed, scope)
+    fun setSpeed(speed: Float, scope: SpeedScope) {
+        connection.setSpeed(speed, scope)
+        if (kotlin.math.abs(speed - 1f) > 0.001f) {
+            viewModelScope.launch { settings.updateSpeedMemory { it.copy(lastCustomSpeed = speed) } }
+        }
+    }
+
+    /** The speed popover's "This book only / All books" choice, remembered for next time. */
+    fun setSpeedScopeAllBooks(allBooks: Boolean) {
+        viewModelScope.launch { settings.updateSpeedMemory { it.copy(allBooks = allBooks) } }
+    }
+
+    /** Long-press skip: jump by [deltaMs] (± 2 min) on the global timeline, with undo. */
+    fun seekBy(deltaMs: Long) {
+        val now = uiState.value.nowPlaying ?: return
+        connection.seekToGlobal((now.globalPositionMs + deltaMs).coerceIn(0, now.totalDurationMs))
+    }
+
+    /** Sleep-timer undo after a long-press turned it off: start again with what was left. */
+    fun restoreSleepTimer(minutes: Int) = if (minutes <= 0) connection.setSleepTimerEndOfChapter() else connection.setSleepTimer(minutes)
     fun addBookmark(note: String? = null) = connection.addBookmark(note)
     fun setRepeatChapter(enabled: Boolean) = connection.setRepeatChapter(enabled)
     fun restart() = uiState.value.nowPlaying?.bookId?.let(connection::restartBook)
@@ -168,13 +212,27 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch { settings.setSkipSilence(enabled) }
     }
 
-    /** Quick toggle from Now Playing: on = +6 dB (finer steps live in Settings → Sound). */
-    fun setVoiceBoost(on: Boolean) {
-        viewModelScope.launch { settings.setVoiceBoost(if (on) QUICK_BOOST_DB else 0) }
+    /** Voice boost level from the Sound sheet: one of [PlaybackSettings.VOICE_BOOST_STEPS]. */
+    fun setVoiceBoostDb(db: Int) {
+        viewModelScope.launch { settings.setVoiceBoost(db) }
     }
 
-    private companion object {
-        const val QUICK_BOOST_DB = 6
+    fun setMonoAudio(enabled: Boolean) {
+        viewModelScope.launch { settings.setMonoAudio(enabled) }
+    }
+
+    fun setEqualizer(preset: EqualizerPreset) {
+        viewModelScope.launch { settings.setEqualizer(preset) }
+    }
+
+    /** Sound sheet "Reset": every effect back to off. */
+    fun resetSound() {
+        viewModelScope.launch {
+            settings.setSkipSilence(false)
+            settings.setVoiceBoost(0)
+            settings.setMonoAudio(false)
+            settings.setEqualizer(EqualizerPreset.OFF)
+        }
     }
 
     fun updateBookmark(bookmark: Bookmark, title: String, note: String) {

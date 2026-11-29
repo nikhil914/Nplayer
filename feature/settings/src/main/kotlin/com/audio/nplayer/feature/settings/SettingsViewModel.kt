@@ -83,6 +83,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) = launchEdit { settings.setThemeMode(mode) }
     fun setTrueBlack(enabled: Boolean) = launchEdit { settings.setTrueBlack(enabled) }
+    fun setBlackStage(enabled: Boolean) = launchEdit { settings.setBlackStage(enabled) }
     fun setDynamicColor(enabled: Boolean) = launchEdit { settings.setDynamicColor(enabled) }
 
     fun setDefaultSpeed(speed: Float) = launchEdit { settings.setDefaultSpeed(speed) }

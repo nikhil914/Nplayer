@@ -28,6 +28,16 @@ private val LocalChapterShapes = staticCompositionLocalOf { ChapterShapes() }
 private val LocalChapterSpacing = staticCompositionLocalOf { ChapterSpacing() }
 private val LocalChapterHaptics = staticCompositionLocalOf { ChapterHaptics.None }
 
+/** The arguments the nearest [ChapterTheme] resolved, so [ChapterStageTheme] can repeat them in dark. */
+private data class ThemeArgs(
+    val trueBlack: Boolean = false,
+    val dynamicColor: Boolean = false,
+    val contrast: ContrastLevel? = null,
+    val reducedMotion: Boolean? = null,
+    val hapticsEnabled: Boolean = true,
+)
+private val LocalThemeArgs = staticCompositionLocalOf { ThemeArgs() }
+
 /**
  * True when the system asks for no animations. Gate every infinite or decorative animation
  * (wave, shimmer, breathe, ghost labels, shape morph) on this explicitly; springs become snaps
@@ -95,6 +105,7 @@ fun ChapterTheme(
         LocalChapterSpacing provides ChapterSpacing(),
         LocalChapterHaptics provides haptics,
         LocalReducedMotion provides motionReduced,
+        LocalThemeArgs provides ThemeArgs(trueBlack, dynamicColor, contrastLevel, motionReduced, hapticsEnabled),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -106,6 +117,25 @@ fun ChapterTheme(
             CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
         }
     }
+}
+
+/**
+ * The app's dark palette, whatever the app theme: for sheets and popovers opened from the
+ * always-dark Now Playing stage, so a light theme never flashes a white sheet over it
+ * (redesign A4 #11). Keeps true black, dynamic colour, contrast, motion and haptics settings.
+ */
+@Composable
+fun ChapterStageTheme(content: @Composable () -> Unit) {
+    val args = LocalThemeArgs.current
+    ChapterTheme(
+        darkTheme = true,
+        trueBlack = args.trueBlack,
+        dynamicColor = args.dynamicColor,
+        contrast = args.contrast,
+        reducedMotion = args.reducedMotion,
+        hapticsEnabled = args.hapticsEnabled,
+        content = content,
+    )
 }
 
 /** Accessors for Chapter tokens: `ChapterTheme.colors.accent`, etc. */
