@@ -87,7 +87,8 @@ fun ChapterApp(
     val showChrome = destination != null && !destination.isFullScreen()
     val useRail = rememberUseRail()
     val barVisible = showChrome && !useRail && !chrome.isBarHidden
-    var barHeight by remember { mutableStateOf(ChapterTheme.spacing.bottomBarHeight) }
+    val defaultBarHeight = ChapterTheme.spacing.bottomBarHeight
+    var barHeight by remember { mutableStateOf(defaultBarHeight) }
 
     CompositionLocalProvider(LocalAppChrome provides chrome) {
         HideMiniPlayer(!showChrome)
