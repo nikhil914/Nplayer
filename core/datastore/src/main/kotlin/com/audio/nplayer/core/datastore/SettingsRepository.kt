@@ -28,6 +28,12 @@ interface SettingsRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTrueBlack(enabled: Boolean)
     suspend fun setDynamicColor(enabled: Boolean)
+    /** "Now Playing background: Black". Default no-op so test fakes need not implement it. */
+    suspend fun setBlackStage(enabled: Boolean) {}
+
+    /** Now Playing speed memory: last speed other than 1× and the preferred scope of a change. */
+    val speedMemory: Flow<SpeedMemory> get() = kotlinx.coroutines.flow.flowOf(SpeedMemory())
+    suspend fun updateSpeedMemory(change: (SpeedMemory) -> SpeedMemory) {}
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setDefaultSpeed(speed: Float)
     suspend fun setSkipIntervals(backMs: Long, forwardMs: Long)
@@ -45,3 +51,11 @@ interface SettingsRepository {
     suspend fun clearRecentSearches()
     suspend fun updateAutomation(change: (AutomationSettings) -> AutomationSettings)
 }
+
+/** Remembered by the Now Playing speed controls. */
+data class SpeedMemory(
+    /** Long-press on Speed toggles between 1× and this. */
+    val lastCustomSpeed: Float = 1.5f,
+    /** The popover's "All books" choice is remembered as the user's preferred scope. */
+    val allBooks: Boolean = false,
+)

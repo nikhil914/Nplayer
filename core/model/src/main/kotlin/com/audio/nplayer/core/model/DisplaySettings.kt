@@ -7,4 +7,6 @@ data class DisplaySettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val trueBlack: Boolean = false,
     val dynamicColor: Boolean = false,
+    /** Now Playing background: flat black instead of the cover-colour gradient. */
+    val blackStage: Boolean = false,
 )
