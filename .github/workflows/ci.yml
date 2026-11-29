@@ -136,10 +136,12 @@ jobs:
       - name: Print failing device tests
         if: failure()
         run: |
-          for f in $(find . -path '*build/outputs/androidTest-results/connected*' -name '*.xml'); do
-            grep -q '<failure' "$f" && { echo "== $f"; grep -B1 -A25 '<failure' "$f" | head -200; }
-          done
-          [ -f logcat.txt ] && grep -E 'TestRunner|AndroidRuntime|FATAL' logcat.txt | tail -80 || true
+          # Result files are named "TEST-test(AVD) - 14.xml", so read paths NUL-separated.
+          find . -path '*build/outputs/androidTest-results/connected*' -name '*.xml' -print0 |
+            while IFS= read -r -d '' f; do
+              if grep -q '<failure' "$f"; then echo "== $f"; grep -B1 -A25 '<failure' "$f" | head -200; fi
+            done
+          [ -f logcat.txt ] && grep -E 'TestRunner: (failed|started)|TestRunner: [A-Za-z.]*(Error|Exception)|AndroidRuntime|FATAL' logcat.txt | grep -v 'TestRunner: started' | head -60 || true
 
       - name: Upload instrumented test reports
         if: always()
