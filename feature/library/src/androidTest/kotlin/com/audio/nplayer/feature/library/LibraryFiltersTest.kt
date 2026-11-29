@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -65,6 +66,8 @@ class LibraryFiltersTest {
         assertEquals(LibraryFilter.IN_PROGRESS, state.prefs.filter)
         harbourLights().assertDoesNotExist()
 
+        // Chips scroll sideways on narrow screens; bring the chip into view first.
+        rule.onNodeWithTag(FILTER_ROW_TAG).performScrollToNode(hasText("Not started"))
         rule.onNodeWithText("Not started").performClick()
         scrollToHarbourLights()
         harbourLights().assertIsDisplayed()

@@ -414,6 +414,7 @@ private fun ControlRow(prefs: LibraryPrefs, inProgressCount: Int, onFilter: (Lib
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             LazyRow(
+                modifier = Modifier.testTag(FILTER_ROW_TAG),
                 contentPadding = PaddingValues(start = ChapterTheme.spacing.gutter, end = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -935,6 +936,7 @@ private val LibrarySort.shortLabelRes: Int
     }
 
 internal const val VIEW_BUTTON_TAG = "library_view_button"
+internal const val FILTER_ROW_TAG = "library_filter_row"
 
 // ---------------- Previews ----------------
 
