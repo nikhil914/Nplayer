@@ -132,6 +132,15 @@ jobs:
             adb logcat -c
             ./gradlew connectedDebugAndroidTest || (adb logcat -d > logcat.txt; exit 1)
 
+      # Artifacts can't be downloaded everywhere, so failing tests are also printed to the log.
+      - name: Print failing device tests
+        if: failure()
+        run: |
+          for f in $(find . -path '*build/outputs/androidTest-results/connected*' -name '*.xml'); do
+            grep -q '<failure' "$f" && { echo "== $f"; grep -B1 -A25 '<failure' "$f" | head -200; }
+          done
+          [ -f logcat.txt ] && grep -E 'TestRunner|AndroidRuntime|FATAL' logcat.txt | tail -80 || true
+
       - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v4
