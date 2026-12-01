@@ -44,7 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -153,24 +156,32 @@ internal fun SearchScreen(state: SearchUiState, callbacks: SearchCallbacks) {
         }
     }
 
-    val chromeBottom = bottomContentPadding(extra = 0.dp)
-    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    val fieldBottom = maxOf(chromeBottom, imeBottom) + 8.dp
+    // At rest the field floats above the bar and mini player; while typing it sits right on top
+    // of the keyboard. Read in the layout phase, so the keyboard animation doesn't recompose.
+    val restBottom = bottomContentPadding(extra = 0.dp) + 8.dp
+    val ime = WindowInsets.ime
     LargeTitleScaffold(
         title = stringResource(R.string.search_title),
         tabRoot = true,
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = fieldHeight)) },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            val listPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = fieldBottom + fieldHeight + 8.dp)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .aboveKeyboardOr(ime, restBottom),
+        ) {
+            val listPadding = PaddingValues(bottom = 8.dp)
             val results = state.results
-            when {
-                results == null -> RestContent(state.recent, callbacks, clearRecent, listPadding)
-                results.isEmpty -> Box(Modifier.fillMaxSize().padding(listPadding), contentAlignment = Alignment.BottomCenter) {
-                    EmptyState(icon = ChapterIcons.Search, title = stringResource(R.string.search_no_results, state.query))
-                }
-                else -> LazyColumn(Modifier.fillMaxSize().testTag(SEARCH_RESULTS_TAG), contentPadding = listPadding) {
-                    searchResults(results, state, callbacks)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    results == null -> RestContent(state.recent, callbacks, clearRecent, listPadding)
+                    results.isEmpty -> Box(Modifier.fillMaxSize().padding(top = 24.dp), contentAlignment = Alignment.TopCenter) {
+                        EmptyState(icon = ChapterIcons.Search, title = stringResource(R.string.search_no_results, state.query))
+                    }
+                    else -> LazyColumn(Modifier.fillMaxSize().testTag(SEARCH_RESULTS_TAG), contentPadding = listPadding) {
+                        searchResults(results, state, callbacks)
+                    }
                 }
             }
             DockedSearchField(
@@ -178,12 +189,22 @@ internal fun SearchScreen(state: SearchUiState, callbacks: SearchCallbacks) {
                 callbacks = callbacks,
                 focusRequester = focusRequester,
                 onSearch = { callbacks.onSubmit(); keyboard?.hide() },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = fieldBottom)
-                    .onSizeChanged { fieldHeight = with(density) { it.height.toDp() } },
+                modifier = Modifier.onSizeChanged { fieldHeight = with(density) { it.height.toDp() } },
             )
         }
+    }
+}
+
+/**
+ * Bottom space of the larger of [rest] (bar + mini player) and the keyboard, measured each frame
+ * in the layout phase so the field tracks the keyboard with no gap and no recomposition.
+ */
+private fun Modifier.aboveKeyboardOr(ime: WindowInsets, rest: Dp): Modifier = layout { measurable, constraints ->
+    val bottom = maxOf(rest.roundToPx(), ime.getBottom(this))
+    val inner = constraints.offset(vertical = -bottom)
+    val placeable = measurable.measure(inner)
+    layout(placeable.width, (placeable.height + bottom).coerceIn(constraints.minHeight, constraints.maxHeight)) {
+        placeable.place(0, 0)
     }
 }
 

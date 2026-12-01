@@ -3,9 +3,14 @@ package com.audio.nplayer.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
@@ -78,10 +83,10 @@ fun ChapterNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
-        enterTransition = { if (isTabSwitch()) fadeIn(tween(ChapterMotion.SHORT)) else slideIn(AnimatedContentTransitionScope.SlideDirection.Start) },
-        exitTransition = { fadeOut(tween(ChapterMotion.SHORT)) },
-        popEnterTransition = { fadeIn(tween(ChapterMotion.MEDIUM)) },
-        popExitTransition = { if (isTabSwitch()) fadeOut(tween(ChapterMotion.SHORT)) else slideOut(AnimatedContentTransitionScope.SlideDirection.End) },
+        enterTransition = { if (isTabSwitch()) fadeThroughIn() else sharedAxisIn(forward = true) },
+        exitTransition = { if (isTabSwitch()) fadeThroughOut() else sharedAxisOut(forward = true) },
+        popEnterTransition = { if (isTabSwitch()) fadeThroughIn() else sharedAxisIn(forward = false) },
+        popExitTransition = { if (isTabSwitch()) fadeThroughOut() else sharedAxisOut(forward = false) },
     ) {
         onboardingScreen(
             onFinished = {
@@ -174,12 +179,25 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
     return from != null && to != null && from != to
 }
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideIn(
-    direction: AnimatedContentTransitionScope.SlideDirection,
-): EnterTransition = slideIntoContainer(direction, tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedDecelerate)) { it / 4 } +
-    fadeIn(tween(ChapterMotion.MEDIUM))
+/*
+ * Material shared-axis (push/pop) and fade-through (tab switch): the old screen fades out quickly
+ * while the new one fades in after it, so the two never overlap half-transparent (no flash of the
+ * background) and both slide only a short distance (~8 % of the width, about 30 dp on a phone).
+ */
+private const val SHARED_AXIS_FRACTION = 0.08f
+private const val OUT_MS = 90
+private const val IN_MS = ChapterMotion.MEDIUM - OUT_MS
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOut(
-    direction: AnimatedContentTransitionScope.SlideDirection,
-): ExitTransition = slideOutOfContainer(direction, tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedAccelerate)) { it / 4 } +
-    fadeOut(tween(ChapterMotion.SHORT))
+private fun sharedAxisIn(forward: Boolean): EnterTransition =
+    slideInHorizontally(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.Emphasized)) { w -> (w * SHARED_AXIS_FRACTION).toInt().let { if (forward) it else -it } } +
+        fadeIn(tween(IN_MS, delayMillis = OUT_MS, easing = LinearOutSlowInEasing))
+
+private fun sharedAxisOut(forward: Boolean): ExitTransition =
+    slideOutHorizontally(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.Emphasized)) { w -> (w * SHARED_AXIS_FRACTION).toInt().let { if (forward) -it else it } } +
+        fadeOut(tween(OUT_MS, easing = FastOutLinearInEasing))
+
+private fun fadeThroughIn(): EnterTransition =
+    fadeIn(tween(IN_MS, delayMillis = OUT_MS, easing = LinearOutSlowInEasing)) +
+        scaleIn(tween(IN_MS, delayMillis = OUT_MS, easing = LinearOutSlowInEasing), initialScale = 0.96f)
+
+private fun fadeThroughOut(): ExitTransition = fadeOut(tween(OUT_MS, easing = FastOutLinearInEasing))
