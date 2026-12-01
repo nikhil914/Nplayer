@@ -4,7 +4,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -56,6 +56,7 @@ import com.audio.nplayer.core.designsystem.component.sharedCover
 import com.audio.nplayer.core.designsystem.theme.ChapterMotion
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -81,7 +82,10 @@ fun PlayerHost(
     var expanded by rememberSaveable { mutableStateOf(false) }
     var miniHiddenForBook by rememberSaveable { mutableStateOf<Long?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
-    val dragOffset = remember { Animatable(0f) }
+    // Now Playing's drag-to-close offset in px. Plain state: drag deltas apply in the same frame,
+    // no coroutine per touch event.
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val stagePill = rememberStagePillState()
@@ -107,8 +111,9 @@ fun PlayerHost(
     }
     // Nothing to show → close Now Playing.
     LaunchedEffect(now == null) { if (now == null) expanded = false }
-    // Reset the drag offset once the close animation is done.
-    LaunchedEffect(expanded) { if (!expanded) { kotlinx.coroutines.delay(ChapterMotion.MEDIUM.toLong()); dragOffset.snapTo(0f) } }
+    // Start from the top every time Now Playing opens (the close keeps the dragged position so the
+    // exit slide continues from where the finger let go).
+    LaunchedEffect(expanded) { if (expanded) { settleJob?.cancel(); dragOffset = 0f } }
 
     // "Jumped to 2:14:05 — Undo" after any jump of more than a minute.
     LaunchedEffect(viewModel, resources) {
@@ -197,41 +202,54 @@ fun PlayerHost(
 
                 AnimatedVisibility(
                     visible = expanded && now != null,
-                    enter = slideInVertically(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedDecelerate)) { it / 3 } + fadeIn(tween(ChapterMotion.MEDIUM)),
-                    exit = slideOutVertically(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedAccelerate)) { it / 3 } + fadeOut(tween(ChapterMotion.SHORT)),
+                    enter = slideInVertically(tween(ChapterMotion.LONG, easing = ChapterMotion.EmphasizedDecelerate)) { it / 3 } +
+                        fadeIn(tween(ChapterMotion.MEDIUM)),
+                    exit = slideOutVertically(tween(ChapterMotion.MEDIUM, easing = ChapterMotion.EmphasizedDecelerate)) { it } +
+                        fadeOut(tween(ChapterMotion.MEDIUM, delayMillis = ChapterMotion.SHORT / 2)),
                 ) {
                     val coverTarget = now?.bookId?.let { id ->
                         Modifier.sharedElement(rememberSharedContentState(coverKey(id)), animatedVisibilityScope = this@AnimatedVisibility)
                     } ?: Modifier
-                    NowPlayingScreen(
-                        state = state,
-                        actions = actions,
-                        transcript = transcript,
-                        coverModifier = coverTarget,
-                        pill = stagePill,
-                        modifier = Modifier
-                            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+                    // The drag is detected on this box, which never moves; only the screen inside is
+                    // offset. Detecting it on the moving layer made each delta fight the last one (jitter).
+                    Box(
+                        Modifier
+                            .fillMaxSize()
                             .draggable(
                                 orientation = Orientation.Vertical,
                                 state = rememberDraggableState { delta ->
-                                    scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+                                    dragOffset = (dragOffset + delta).coerceAtLeast(0f)
                                 },
+                                onDragStarted = { settleJob?.cancel() },
                                 onDragStopped = { velocity ->
-                                    if (dragOffset.value > heightPx * DISMISS_FRACTION || velocity > DISMISS_VELOCITY) {
+                                    val pastThreshold = dragOffset > heightPx * DISMISS_FRACTION && velocity > -DISMISS_VELOCITY
+                                    if (pastThreshold || velocity > DISMISS_VELOCITY) {
                                         expanded = false
                                     } else {
-                                        dragOffset.animateTo(0f, tween(ChapterMotion.SHORT))
+                                        settleJob = scope.launch {
+                                            animate(dragOffset, 0f, velocity, ChapterMotion.spatialDefault()) { value, _ -> dragOffset = value }
+                                        }
                                     }
                                 },
-                            )
-                            .graphicsLayer {
-                                // Predictive back preview: shrink + drop slightly while the gesture is in progress.
-                                val scale = 1f - 0.1f * backProgress
-                                scaleX = scale
-                                scaleY = scale
-                                translationY = size.height * 0.05f * backProgress
-                            },
-                    )
+                            ),
+                    ) {
+                        NowPlayingScreen(
+                            state = state,
+                            actions = actions,
+                            transcript = transcript,
+                            coverModifier = coverTarget,
+                            pill = stagePill,
+                            modifier = Modifier
+                                .offset { IntOffset(0, dragOffset.roundToInt()) }
+                                .graphicsLayer {
+                                    // Predictive back preview: shrink + drop slightly while the gesture is in progress.
+                                    val scale = 1f - 0.1f * backProgress
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationY = size.height * 0.05f * backProgress
+                                },
+                        )
+                    }
                 }
 
                 SnackbarHost(
