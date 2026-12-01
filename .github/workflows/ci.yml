@@ -11,12 +11,14 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # needed to update the rolling "debug-latest" release
+  contents: write   # needed to publish the per-build releases Obtainium reads
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ORG_GRADLE_PROJECT_ciBuildNumber: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +45,7 @@ jobs:
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
           echo "sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
 
-      # main builds go to the "debug-latest" release below, so only other refs (PRs, manual
+      # main builds go to a versioned release below, so only other refs (PRs, manual
       # runs on branches) need the APK as a workflow artifact. Keeps Actions storage small.
       - name: Upload debug APK (workflow artifact)
         if: github.ref != 'refs/heads/main'
@@ -53,7 +55,10 @@ jobs:
           path: ${{ steps.apk.outputs.file }}
           retention-days: 3
 
-      - name: Publish to rolling "debug-latest" release (phone-friendly download)
+      # One release per main build, tagged with the app's versionName (e.g. 0.16.0-m16.57), so
+      # Obtainium sees a new version each time and matches it to the installed app. Not a
+      # pre-release, so Obtainium's default settings pick it up. Older builds are pruned.
+      - name: Publish release for Obtainium
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,13 +66,21 @@ jobs:
           # in a commit message must not break (or inject into) this step.
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          gh release delete debug-latest --yes --cleanup-tag 2>/dev/null || true
+          AAPT2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
+          VERSION="$("$AAPT2" dump badging "${{ steps.apk.outputs.file }}" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")"
+          test -n "$VERSION"
+          # A re-run of the same workflow run reuses its run number: replace that release.
+          gh release delete "$VERSION" --yes --cleanup-tag 2>/dev/null || true
           SUBJECT="$(printf '%s' "$COMMIT_MSG" | head -n 1)"
-          gh release create debug-latest "${{ steps.apk.outputs.file }}" \
-            --prerelease \
+          gh release create "$VERSION" "${{ steps.apk.outputs.file }}" \
+            --latest \
             --target "$GITHUB_SHA" \
-            --title "Latest debug build (${{ steps.apk.outputs.sha }})" \
-            --notes "Auto-built from $GITHUB_SHA: $SUBJECT"
+            --title "Nplayer $VERSION" \
+            --notes "Debug build from $GITHUB_SHA: $SUBJECT"
+          # Retire the old rolling tag and keep only the newest 5 builds.
+          gh release delete debug-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
 
       # ---- Full checks ----
       - name: Design-system rule — accent text uses accentText
