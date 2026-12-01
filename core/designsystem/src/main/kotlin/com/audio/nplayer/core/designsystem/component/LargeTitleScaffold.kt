@@ -16,8 +16,6 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -28,14 +26,9 @@ import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 
-/** Below this window height (landscape phones) the large title starts at the M3 default size. */
-private val CompactHeightThreshold = 480.dp
-private val MaxExpandedHeight = 360.dp
-private val MaxExpandedHeightRoot = 340.dp
-
 /**
- * One UI–style reachability layout: a large title occupying ~40 % of the window ("view area")
- * that collapses into a normal top bar as content scrolls ("interaction area" below).
+ * Screen scaffold with a compact large title that collapses into a normal top bar as content
+ * scrolls. Content is anchored to the top of the screen, right below the title.
  *
  * Built on M3 [LargeTopAppBar] + `exitUntilCollapsedScrollBehavior`, restyled with Chapter tokens.
  */
@@ -51,8 +44,8 @@ fun LargeTitleScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     contentWindowInsets: WindowInsets = WindowInsets(0.dp),
-    /** Tab roots use the shorter 32 % title (redesign N11); pushed screens 36 %. */
-    tabRoot: Boolean = false,
+    /** Kept for call-site compatibility; tab roots and pushed screens now share one title height. */
+    @Suppress("UNUSED_PARAMETER") tabRoot: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior: TopAppBarScrollBehavior =
@@ -72,7 +65,7 @@ fun LargeTitleScaffold(
                 title = { Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { onNavigateUp?.let { NavigateUpButton(it, navigationIcon, navigationLabel) } },
                 actions = actions,
-                expandedHeight = largeTitleExpandedHeight(tabRoot),
+                expandedHeight = ExpandedTitleHeight,
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.background,
@@ -87,18 +80,12 @@ fun LargeTitleScaffold(
     )
 }
 
-/** 32 % (tab roots) or 36 % of the window height, clamped; the M3 default on short windows. */
+/**
+ * Compact expanded title: content starts right under it instead of a third of the way down the
+ * screen (the earlier 32–36 % One UI "view area" pushed every list into the middle).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun largeTitleExpandedHeight(tabRoot: Boolean): Dp {
-    val density = LocalDensity.current
-    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val fallback = TopAppBarDefaults.LargeAppBarExpandedHeight
-    if (windowHeight < CompactHeightThreshold) return fallback
-    val spacing = ChapterTheme.spacing
-    val target = windowHeight * if (tabRoot) spacing.largeTitleFractionRoot else spacing.largeTitleFraction
-    return target.coerceIn(fallback, if (tabRoot) MaxExpandedHeightRoot else MaxExpandedHeight)
-}
+private val ExpandedTitleHeight: Dp = TopAppBarDefaults.MediumAppBarExpandedHeight
 
 @Composable
 private fun NavigateUpButton(onClick: () -> Unit, icon: ChapterIcon, label: String?) {
