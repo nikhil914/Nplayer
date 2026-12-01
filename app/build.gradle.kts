@@ -9,8 +9,11 @@ android {
 
     defaultConfig {
         applicationId = "com.audio.nplayer"
-        versionCode = 18
-        versionName = "0.16.0-m16"
+        // CI passes its run number (ORG_GRADLE_PROJECT_ciBuildNumber) so every main build has a
+        // higher versionCode and its own versionName, which Obtainium matches to the release tag.
+        val ciBuild = providers.gradleProperty("ciBuildNumber").orNull?.toIntOrNull()
+        versionCode = if (ciBuild != null) 1000 + ciBuild else 18
+        versionName = "0.16.0-m16" + (ciBuild?.let { ".$it" } ?: "")
         testInstrumentationRunner = "com.audio.nplayer.HiltTestRunner"
     }
 
