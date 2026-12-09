@@ -7,8 +7,8 @@ Repeatable checklist. Debug builds for Obtainium keep coming from every push to 
 1. Create the upload key in Android Studio (Build > Generate Signed App Bundle > Create new): RSA, validity 25+ years, stored **outside** the repo.
 2. Back up the `.jks` file, the store password, the alias and the key password in a password manager **and** an offline copy. Losing them means an upload-key reset request to Google.
 3. Add GitHub secrets (repo Settings > Secrets and variables > Actions):
-   - `UPLOAD_KEYSTORE_B64`: output of `base64 -w0 upload.jks` (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks"))`)
-   - `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`
+   - `RELEASE_KEYSTORE_BASE64`: output of `base64 -w0 upload.jks` (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks"))`)
+   - `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
 4. For local release builds, create a git-ignored `keystore.properties` in the repo root:
    ```
    storeFile=/absolute/path/upload.jks
