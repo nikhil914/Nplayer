@@ -5,6 +5,8 @@
   and the cover cache. Folder access grants can't be transferred by Android, so after a
   restore each library folder shows "Access lost — tap to reconnect"; reconnecting the same
   folder re-attaches every book and its progress (books are keyed by their folder URI).
+  Home-server tokens in the database are encrypted with a key that stays in this device's
+  Keystore, so a restored copy can't be used; the user signs in to the server again.
   For moving between devices without Google backup, use Settings → Export backup.
 -->
 <data-extraction-rules>
