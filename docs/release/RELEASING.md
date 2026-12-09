@@ -16,7 +16,13 @@ Repeatable checklist. Debug builds for Obtainium keep coming from every push to 
    keyAlias=...
    keyPassword=...
    ```
-5. First upload only: in Play Console accept the **Google-generated app signing key**. This cannot be changed later.
+5. First upload only: upload the first `.aab` by hand in Play Console (Test and release > Testing > Internal testing) and accept the **Google-generated app signing key**. This cannot be changed later. The API can only upload to an app that already exists with a first bundle.
+6. Automatic upload to the internal track (optional):
+   1. Google Cloud console: create a project (or reuse one), open APIs and services > Library, enable **Google Play Android Developer API**.
+   2. IAM and admin > Service accounts > Create service account (no roles needed). Open it > Keys > Add key > JSON. Keep the file out of the repo.
+   3. Play Console > Users and permissions > Invite new users: paste the service account email. Under App permissions add Chapter with **Release apps to testing tracks** only (no production rights). Invite.
+   4. GitHub secret `PLAY_SERVICE_ACCOUNT_JSON`: paste the whole JSON file content (not base64). Then delete the local JSON copy or store it in the password manager.
+   5. Tag pushes now also upload the bundle to the internal track as a **draft** release; roll it out in Console. After the app has been published once, a manual run of the Release workflow can use status `completed` to roll out to internal testers directly. Production is always promoted by hand.
 
 ## Versioning
 
