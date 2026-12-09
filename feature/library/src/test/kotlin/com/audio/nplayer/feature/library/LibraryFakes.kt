@@ -43,7 +43,7 @@ internal class FakeRepository(override val books: Flow<List<BookListItem>>) : Li
 
 internal class FakeScanner(override val state: Flow<ScanState>) : LibraryScanner {
     val requests = mutableListOf<Boolean>()
-    override fun requestScan(full: Boolean) { requests += full }
+    override fun requestScan(full: Boolean, userStarted: Boolean) { requests += full }
 }
 
 internal class FakeRootsManager : LibraryRootsManager {

@@ -29,8 +29,11 @@ class LibraryScanWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = coroutineScope {
         val full = inputData.getBoolean(KEY_FULL, false)
-        // Only show a notification if the scan is still running after a few seconds.
+        val userStarted = inputData.getBoolean(KEY_USER_STARTED, false)
+        // Only show a notification if the scan is still running after a few seconds, and only for
+        // scans the user started (dataSync foreground services must be user-initiated).
         val promote = launch {
+            if (!userStarted) return@launch
             delay(FOREGROUND_AFTER_MS)
             inForeground = tryForeground(latest)
         }
@@ -73,6 +76,7 @@ class LibraryScanWorker @AssistedInject constructor(
     companion object {
         const val UNIQUE_NAME = "library_scan"
         const val KEY_FULL = "full"
+        const val KEY_USER_STARTED = "user_started"
         const val KEY_BOOKS = "books"
         const val KEY_FILES = "files"
         const val KEY_ERROR = "error"
