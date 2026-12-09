@@ -77,10 +77,26 @@ internal object Http {
 
     inline fun <reified T> decode(text: String): T = json.decodeFromString(text)
 
-    /** "http://host:8096/" or "host:8096" → "http://host:8096". */
+    /**
+     * "http://host:8096/" → "http://host:8096". Without a scheme, local-network addresses get
+     * http:// (home servers rarely have TLS) and everything else gets https://, so a password is
+     * never sent unencrypted over the internet unless the user typed http:// themselves.
+     */
     fun normalizeBaseUrl(input: String): String {
         val trimmed = input.trim().trimEnd('/')
-        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed
+        val host = trimmed.substringBefore('/').substringBeforeLast(':').lowercase()
+        return (if (isLocalHost(host)) "http://" else "https://") + trimmed
+    }
+
+    private fun isLocalHost(host: String): Boolean {
+        if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return true
+        if ('.' !in host) return true // single-label name on the LAN, e.g. "nas"
+        val parts = host.split('.').map { it.toIntOrNull() ?: return false }
+        if (parts.size != 4) return false
+        val (a, b) = parts
+        return a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b in 16..31) ||
+            (a == 169 && b == 254) || (a == 100 && b in 64..127) // last: CGNAT range used by Tailscale
     }
 
     private const val TIMEOUT_MS = 15_000
