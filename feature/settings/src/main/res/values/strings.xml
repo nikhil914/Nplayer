@@ -113,7 +113,7 @@
     <string name="settings_backup_failed">Couldn\'t read or write the file</string>
     <string name="settings_rescan_on_start">Rescan when the app opens</string>
     <string name="settings_rescan_on_start_summary">Picks up new and changed books automatically; only changed files are read</string>
-    <string name="licences_footer">Full licence texts: apache.org/licenses/LICENSE-2.0 and openfontlicense.org. Chapter has no ads, analytics or network access.</string>
+    <string name="licences_footer">Full licence texts: apache.org/licenses/LICENSE-2.0 and openfontlicense.org. Chapter has no ads or analytics.</string>
     <string name="settings_stats_summary">Time listened, streaks and favourite books</string>
     <string name="stats_empty_title">No listening yet</string>
     <string name="stats_empty_body">Stats appear here after you listen for a few minutes.</string>
