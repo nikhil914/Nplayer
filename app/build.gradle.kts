@@ -86,9 +86,11 @@ androidComponents {
     }
 }
 
-// An upload to Play must be signed with the upload key.
+// An upload to Play must be signed with the upload key: from keystore.properties / CHAPTER_UPLOAD_*,
+// or injected by Android Studio's Generate Signed App Bundle wizard.
+val studioSigning = providers.gradleProperty("android.injected.signing.store.file").isPresent
 tasks.matching { it.name == "bundleRelease" }.configureEach {
-    val signed = uploadKey != null
+    val signed = uploadKey != null || studioSigning
     doFirst {
         if (!signed) {
             throw GradleException(
