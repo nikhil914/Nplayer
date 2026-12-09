@@ -39,7 +39,7 @@ class ChapterApplication : Application(), Configuration.Provider {
         super.onCreate()
         // Settings → "Rescan when the app opens" (default on). Incremental and off the main
         // thread; with no roots it finishes immediately.
-        appScope.launch { if (settings.rescanOnStart.first()) libraryScanner.requestScan(full = false) }
+        appScope.launch { if (settings.rescanOnStart.first()) libraryScanner.requestScan(full = false, userStarted = false) }
         // Home servers: refresh their books and progress now and every 6 hours (no-op without servers).
         remoteSync.schedule()
         remoteSync.syncNow()

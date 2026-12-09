@@ -128,7 +128,7 @@ private class FakeBackups : BackupRepository {
 
 private class FakeScanner : LibraryScanner {
     override val state: Flow<ScanState> = MutableStateFlow(ScanState.Idle)
-    override fun requestScan(full: Boolean) = Unit
+    override fun requestScan(full: Boolean, userStarted: Boolean) = Unit
 }
 
 private class FakeSettingsRepository : SettingsRepository {
