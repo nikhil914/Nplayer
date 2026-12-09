@@ -1,0 +1,95 @@
+name: Release
+
+# Signed Play bundle. Runs only for a version tag (v1.2.3) or by hand, never on ordinary pushes.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # draft GitHub release with the bundle and mapping file
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          NAME="$(sed -n 's/^versionName=//p' version.properties)"
+          test -n "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$NAME" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version.properties ($NAME)"
+            exit 1
+          fi
+
+      - name: Decode upload key
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_B64" ]; then
+            echo "::error::Secret UPLOAD_KEYSTORE_B64 is not set"
+            exit 1
+          fi
+          echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "CHAPTER_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install SDK platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" > /dev/null
+
+      - name: Bundle, lint, unit tests
+        env:
+          CHAPTER_UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          CHAPTER_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          CHAPTER_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew :app:bundleRelease :app:lintRelease testDebugUnitTest :core:model:test
+
+      # Universal APK from the bundle: proves the bundle is valid and gives the 16 KB check and
+      # size something to read.
+      - name: Check bundle
+        id: bundle
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          curl -sSfL -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$AAB" > /dev/null
+          java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --bundle="$AAB" --mode=universal \
+            --output="$RUNNER_TEMP/universal.apks"
+          unzip -q -o "$RUNNER_TEMP/universal.apks" universal.apk -d "$RUNNER_TEMP"
+          bash scripts/check-16kb-alignment.sh "$RUNNER_TEMP/universal.apk"
+          "$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -E 'Owner|SHA256:' | head -2
+          echo "AAB $(du -h "$AAB" | cut -f1), universal APK $(du -h "$RUNNER_TEMP/universal.apk" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      # A draft release keeps the bundle and mapping.txt (needed to read Play crash reports) for
+      # good, and stays out of Obtainium's view.
+      - name: Draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          cp app/build/outputs/bundle/release/app-release.aab "$OUT/Chapter-$NAME.aab"
+          cp app/build/outputs/mapping/release/mapping.txt "$OUT/Chapter-$NAME-mapping.txt"
+          NOTES=docs/release/notes/$NAME.txt
+          [ -f "$NOTES" ] || NOTES=/dev/null
+          # A re-run replaces its own draft; a published release is never touched.
+          if [ "$(gh release view "v$NAME" --json isDraft -q .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "v$NAME" --yes
+          fi
+          gh release create "v$NAME" "$OUT"/* --draft --target "$GITHUB_SHA" \
+            --title "Chapter $NAME (Play)" --notes-file "$NOTES"
