@@ -14,7 +14,10 @@ import javax.inject.Singleton
  * and decoder threads, so it answers from memory; [reload] after any sign-in change.
  */
 @Singleton
-class RemoteStreamAuth @Inject constructor(private val servers: RemoteServerDao) : StreamAuth {
+class RemoteStreamAuth @Inject constructor(
+    private val servers: RemoteServerDao,
+    private val tokens: TokenCipher,
+) : StreamAuth {
     private class Entry(val baseUrl: String, val headers: Map<String, String>)
 
     @Volatile private var entries: List<Entry>? = null
@@ -29,10 +32,11 @@ class RemoteStreamAuth @Inject constructor(private val servers: RemoteServerDao)
         withContext(Dispatchers.IO) { load() }
     }
 
-    private suspend fun load(): List<Entry> = servers.getAll().map { s ->
+    private suspend fun load(): List<Entry> = servers.getAll().mapNotNull { s ->
+        val token = tokens.decrypt(s.token) ?: return@mapNotNull null
         val headers = when (s.type) {
-            LibraryRootType.JELLYFIN.name -> mapOf("Authorization" to JellyfinClient.authorization(s.deviceId, s.token))
-            else -> mapOf("Authorization" to "Bearer ${s.token}")
+            LibraryRootType.JELLYFIN.name -> mapOf("Authorization" to JellyfinClient.authorization(s.deviceId, token))
+            else -> mapOf("Authorization" to "Bearer $token")
         }
         Entry(s.baseUrl, headers)
     }.also { entries = it }
