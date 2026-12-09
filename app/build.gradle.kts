@@ -1,7 +1,37 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.chapter.android.application.compose)
     alias(libs.plugins.chapter.hilt)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val ciBuildNumber: Int? = providers.gradleProperty("ciBuildNumber").orNull?.toIntOrNull()
+
+val releaseVersionName: String = Properties()
+    .apply { rootProject.file("version.properties").inputStream().use(::load) }
+    .getProperty("versionName")
+
+// major * 10000 + minor * 100 + patch, so the Play versionCode only grows with the version.
+val releaseVersionCode: Int = releaseVersionName.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor < 100 && patch < 100) { "minor and patch must be below 100: $releaseVersionName" }
+    major * 10000 + minor * 100 + patch
+}
+
+// Upload key from a git-ignored keystore.properties (local) or CHAPTER_UPLOAD_* variables (CI).
+// Null unless all four values are set.
+val uploadKey: Map<String, String>? = run {
+    val file = rootProject.file("keystore.properties")
+    val props = Properties().apply { if (file.exists()) file.inputStream().use(::load) }
+    val keys = mapOf(
+        "storeFile" to "CHAPTER_UPLOAD_STORE_FILE",
+        "storePassword" to "CHAPTER_UPLOAD_STORE_PASSWORD",
+        "keyAlias" to "CHAPTER_UPLOAD_KEY_ALIAS",
+        "keyPassword" to "CHAPTER_UPLOAD_KEY_PASSWORD",
+    )
+    keys.mapValues { (key, env) -> props.getProperty(key) ?: providers.environmentVariable(env).orNull }
+        .takeIf { values -> values.values.all { !it.isNullOrBlank() } }
+        ?.mapValues { it.value!! }
 }
 
 android {
@@ -9,12 +39,20 @@ android {
 
     defaultConfig {
         applicationId = "com.audio.nplayer"
-        // CI passes its run number (ORG_GRADLE_PROJECT_ciBuildNumber) so every main build has a
-        // higher versionCode and its own versionName, which Obtainium matches to the release tag.
-        val ciBuild = providers.gradleProperty("ciBuildNumber").orNull?.toIntOrNull()
-        versionCode = if (ciBuild != null) 1000 + ciBuild else 18
-        versionName = "0.16.0-m16" + (ciBuild?.let { ".$it" } ?: "")
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
         testInstrumentationRunner = "com.audio.nplayer.HiltTestRunner"
+    }
+
+    signingConfigs {
+        if (uploadKey != null) {
+            create("release") {
+                storeFile = rootProject.file(uploadKey.getValue("storeFile"))
+                storePassword = uploadKey.getValue("storePassword")
+                keyAlias = uploadKey.getValue("keyAlias")
+                keyPassword = uploadKey.getValue("keyPassword")
+            }
+        }
     }
 
     buildFeatures {
@@ -29,8 +67,33 @@ android {
             optimization {
                 enable = true
             }
-            // Debug-signed so CI can produce an installable release APK; replace before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed with the upload key when one is configured, otherwise left unsigned.
+            // Never falls back to the debug key.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+// Debug builds keep the CI run number in their version so Obtainium sees every main build as an
+// update: versionCode 1000 + run, versionName <release version>.<run>.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val run = ciBuildNumber ?: return@onVariants
+        variant.outputs.forEach { output ->
+            output.versionCode.set(1000 + run)
+            output.versionName.set("$releaseVersionName.$run")
+        }
+    }
+}
+
+// An upload to Play must be signed with the upload key.
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    val signed = uploadKey != null
+    doFirst {
+        if (!signed) {
+            throw GradleException(
+                "bundleRelease needs the upload key: set keystore.properties or the CHAPTER_UPLOAD_* variables.",
+            )
         }
     }
 }

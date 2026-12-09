@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ 'docs/**', '**/*.md' ]
   pull_request:
+    paths-ignore: [ 'docs/**', '**/*.md' ]
   workflow_dispatch:
 
 concurrency:
@@ -77,9 +79,11 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Nplayer $VERSION" \
             --notes "Debug build from $GITHUB_SHA: $SUBJECT"
-          # Retire the old rolling tag and keep only the newest 5 builds.
+          # Retire the old rolling tag and keep only the newest 5 debug builds. Play releases
+          # (v* tags, drafts) are never pruned.
           gh release delete debug-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          gh release list --limit 100 --exclude-drafts --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("v") | not)] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
 
       # ---- Full checks ----
@@ -90,7 +94,7 @@ jobs:
         run: ./gradlew assembleRelease testDebugUnitTest :core:model:test lintDebug assembleDebugAndroidTest
 
       - name: 16 KB page-size check
-        run: bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release.apk
+        run: bash scripts/check-16kb-alignment.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Upload reports
         if: always()
