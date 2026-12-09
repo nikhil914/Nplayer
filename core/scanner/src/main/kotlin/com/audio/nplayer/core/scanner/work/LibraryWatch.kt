@@ -70,7 +70,7 @@ class LibraryWatchWorker @AssistedInject constructor(
     private val scanner: LibraryScanner,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        scanner.requestScan(full = false)
+        scanner.requestScan(full = false, userStarted = false)
         if (LibraryWatch.MEDIA_STORE in tags) LibraryWatch.watchMediaStore(WorkManager.getInstance(applicationContext), ExistingWorkPolicy.APPEND_OR_REPLACE)
         return Result.success()
     }

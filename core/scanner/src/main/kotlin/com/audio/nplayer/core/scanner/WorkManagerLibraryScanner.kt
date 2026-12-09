@@ -28,9 +28,9 @@ internal class WorkManagerLibraryScanner @Inject constructor(
             .distinctUntilChanged()
     }
 
-    override fun requestScan(full: Boolean) {
+    override fun requestScan(full: Boolean, userStarted: Boolean) {
         val request = OneTimeWorkRequestBuilder<LibraryScanWorker>()
-            .setInputData(workDataOf(LibraryScanWorker.KEY_FULL to full))
+            .setInputData(workDataOf(LibraryScanWorker.KEY_FULL to full, LibraryScanWorker.KEY_USER_STARTED to userStarted))
             .addTag(LibraryScanWorker.UNIQUE_NAME)
             .build()
         // A full rescan (or a new root) restarts any running scan; routine rescans join it.
