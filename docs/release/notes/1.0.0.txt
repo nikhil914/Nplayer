@@ -1,0 +1,1 @@
+First release of Chapter: an audiobook player for the books you already own. Play from folders on your phone or your own Jellyfin or Audiobookshelf server, with chapters, bookmarks, speed control, a sleep timer, Android Auto and a home-screen widget.
