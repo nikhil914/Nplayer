@@ -58,6 +58,7 @@ class RemoteLibrary @Inject constructor(
     private val positions: PlaybackPositionDao,
     private val covers: CoverResolver,
     private val auth: RemoteStreamAuth,
+    private val tokens: TokenCipher,
 ) {
     val serverList: Flow<List<ServerSummary>> = kotlinx.coroutines.flow.flow {
         servers.observeAll().collect { list ->
@@ -83,12 +84,17 @@ class RemoteLibrary @Inject constructor(
         } catch (e: Exception) {
             return AddServerResult.Failed(e.message ?: e.javaClass.simpleName)
         }
+        val (token, refreshToken) = try {
+            tokens.encrypt(login.token) to login.refreshToken?.let(tokens::encrypt)
+        } catch (e: java.security.GeneralSecurityException) {
+            return AddServerResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
         db.withTransaction {
             val rootId = roots.insert(LibraryRootEntity(uri = "${type.scheme}://$base", displayName = login.serverName, type = type.name, addedAt = System.currentTimeMillis()))
             servers.insert(
                 RemoteServerEntity(
                     rootId = rootId, type = type.name, baseUrl = base, serverName = login.serverName, userId = login.userId,
-                    userName = login.userName, token = login.token, refreshToken = login.refreshToken, deviceId = deviceId,
+                    userName = login.userName, token = token, refreshToken = refreshToken, deviceId = deviceId,
                 ),
             )
         }
@@ -103,7 +109,17 @@ class RemoteLibrary @Inject constructor(
         auth.reload()
     }
 
-    suspend fun syncAll() = servers.getAll().forEach { sync(it) }
+    suspend fun syncAll() {
+        encryptPlainTokens()
+        servers.getAll().forEach { sync(it) }
+    }
+
+    /** Servers added before tokens were encrypted: encrypt their tokens in place. */
+    private suspend fun encryptPlainTokens() {
+        servers.getAll().filterNot { tokens.isEncrypted(it.token) }.forEach { s ->
+            runCatching { servers.updateTokens(s.id, tokens.encrypt(s.token), s.refreshToken?.let(tokens::encrypt)) }
+        }
+    }
 
     suspend fun sync(serverId: Long) = servers.get(serverId)?.let { sync(it) }
 
@@ -128,11 +144,16 @@ class RemoteLibrary @Inject constructor(
         }
     }
 
-    internal suspend fun client(server: RemoteServerEntity): ServerClient = when (server.type) {
-        LibraryRootType.JELLYFIN.name -> JellyfinClient(server.baseUrl, server.userId, server.token, server.deviceId)
-        else -> AudiobookshelfClient(server.baseUrl, server.token, server.refreshToken) { token, refresh ->
-            servers.updateTokens(server.id, token, refresh)
-            auth.reload()
+    internal suspend fun client(server: RemoteServerEntity): ServerClient {
+        // Null after a restore to a new phone: the key that encrypted it stayed on the old one.
+        val token = tokens.decrypt(server.token) ?: throw HttpException(401, "Sign in to this server again")
+        val refreshToken = server.refreshToken?.let(tokens::decrypt)
+        return when (server.type) {
+            LibraryRootType.JELLYFIN.name -> JellyfinClient(server.baseUrl, server.userId, token, server.deviceId)
+            else -> AudiobookshelfClient(server.baseUrl, token, refreshToken) { newToken, newRefresh ->
+                servers.updateTokens(server.id, tokens.encrypt(newToken), newRefresh?.let(tokens::encrypt))
+                auth.reload()
+            }
         }
     }
 
