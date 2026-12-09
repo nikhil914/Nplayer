@@ -26,7 +26,7 @@ Phase 1 blockers, for the record: debug-key signing, no `.aab`, fragile versionC
 2. Create the Play developer account at play.google.com/console, personal or organization. Complete identity verification when asked (Play Console > Settings > Developer account).
 3. Generate the upload key in Android Studio and back it up (`RELEASING.md`, One-time setup). Add the four GitHub secrets.
 4. Play Console > Home > Create app: "Chapter: Audiobook Player", app, free.
-5. Play Console > Policy and programs > App content: fill every item from `CONSOLE_ANSWERS.md` and `DATA_SAFETY.md`, including the two foreground service videos and the target audience.
+5. Play Console > Policy and programs > App content: fill every item from `CONSOLE_ANSWERS.md` and `DATA_SAFETY.md`, including the two foreground service videos and target audience 13+.
 6. Play Console > Grow users > Store presence > Main store listing: paste `STORE_LISTING.md`; upload icon, feature graphic and 4+ phone screenshots taken from the release build.
 7. Push tag `v1.0.0`; download the `.aab` from the draft GitHub release.
 8. Play Console > Test and release > Testing > Internal testing: create a release, upload, accept the Google-generated app signing key, install, review the pre-launch report.
@@ -190,8 +190,8 @@ Both are prebuilt AndroidX binaries, shipped for arm64-v8a, armeabi-v7a, x86, x8
 | Developer name, support email | Red Brick Dev, redbrickdev914@gmail.com |
 | Store title | Chapter: Audiobook Player |
 | Countries | All, EU included |
-| Target audience | "All"; 13+ recommended to keep the Families policy out of scope (decision pending) |
-| Testers | Open |
+| Target audience | 13 and older; content rating Everyone |
+| Testers | 12 available for the closed test |
 | Upload keystore | Owner will generate it in Android Studio |
 | Keep `RECORD_AUDIO` for Text | Yes |
 | First Play version | 1.0.0 (assumed) |

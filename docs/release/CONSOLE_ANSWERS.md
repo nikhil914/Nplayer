@@ -8,7 +8,7 @@ Play Console > Policy and programs > App content. Draft for owner review, 2026-1
 | App access | All functionality is available without special access. Note for reviewers: the app plays audiobooks from folders the user picks; home servers are optional and need the user's own Jellyfin or Audiobookshelf server. Put a few public-domain MP3 files (for example from LibriVox) in a folder and pick it in onboarding. |
 | Ads | No, the app does not contain ads. |
 | Content rating (IARC) | Category: **All other app types**. Violence, sexuality, language, controlled substances, gambling: No. Users interact or share content: No (bookmark share uses the system share sheet only). Shares location: No. Digital purchases: No. Expected rating: Everyone / PEGI 3. |
-| Target audience and content | **13-15, 16-17, 18+** (recommended; pending owner decision). Not designed for children; store listing does not target children. |
+| Target audience and content | **13-15, 16-17, 18+** (owner decision 2026-12-09). Not designed for children; store listing does not target children. Content rating stays Everyone. |
 | News app | No. |
 | COVID-19 contact tracing / status | No. |
 | Data safety | See `DATA_SAFETY.md`. |
