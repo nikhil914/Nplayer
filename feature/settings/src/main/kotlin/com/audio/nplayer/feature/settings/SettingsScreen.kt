@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -408,14 +409,23 @@ private fun DataGroup(state: SettingsUiState, navigation: SettingsNavigation, ca
     }
 }
 
+private const val PRIVACY_POLICY_URL = "https://nikhil914.github.io/chapter/privacy/"
+
 @Composable
 private fun AboutGroup(navigation: SettingsNavigation) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     CardGroup(header = stringResource(R.string.settings_section_about)) {
         row { ListRow(stringResource(R.string.settings_version), summary = version, summaryIsValue = true) }
         row { ListRow(stringResource(R.string.settings_licences), onClick = navigation.onOpenLicences) }
-        row { ListRow(stringResource(R.string.settings_privacy), summary = stringResource(R.string.settings_privacy_summary)) }
+        row {
+            ListRow(
+                stringResource(R.string.settings_privacy),
+                summary = stringResource(R.string.settings_privacy_summary),
+                onClick = { runCatching { uriHandler.openUri(PRIVACY_POLICY_URL) } },
+            )
+        }
     }
 }
 
