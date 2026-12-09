@@ -48,5 +48,13 @@ class RemoteRulesTest {
     fun `base urls are normalised`() {
         assertEquals("http://192.168.1.5:8096", Http.normalizeBaseUrl(" 192.168.1.5:8096/ "))
         assertEquals("https://abs.example.com", Http.normalizeBaseUrl("https://abs.example.com/"))
+        assertEquals("http://abs.example.com", Http.normalizeBaseUrl("http://abs.example.com"))
+        assertEquals("https://abs.example.com:13378", Http.normalizeBaseUrl("abs.example.com:13378"))
+        assertEquals("http://10.0.0.2:13378", Http.normalizeBaseUrl("10.0.0.2:13378"))
+        assertEquals("http://172.20.1.1", Http.normalizeBaseUrl("172.20.1.1"))
+        assertEquals("https://172.40.1.1", Http.normalizeBaseUrl("172.40.1.1"))
+        assertEquals("http://nas:8096", Http.normalizeBaseUrl("nas:8096"))
+        assertEquals("http://jellyfin.local:8096", Http.normalizeBaseUrl("jellyfin.local:8096"))
+        assertEquals("http://100.101.102.103:8096", Http.normalizeBaseUrl("100.101.102.103:8096"))
     }
 }
