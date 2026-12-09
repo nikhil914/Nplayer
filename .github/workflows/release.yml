@@ -63,7 +63,20 @@ jobs:
           CHAPTER_UPLOAD_STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           CHAPTER_UPLOAD_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           CHAPTER_UPLOAD_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease :app:lintRelease testDebugUnitTest :core:model:test
+        run: |
+          # An upload keystore holds one key. If the alias secret does not name it, use that key.
+          ALIASES="$("$JAVA_HOME/bin/keytool" -list -keystore "$CHAPTER_UPLOAD_STORE_FILE" \
+            -storepass "$CHAPTER_UPLOAD_STORE_PASSWORD" | sed -n 's/^\([^,]*\),.*PrivateKeyEntry.*/\1/p')"
+          if ! grep -qixF -- "$CHAPTER_UPLOAD_KEY_ALIAS" <<< "$ALIASES"; then
+            if [ -n "$ALIASES" ] && [ "$(wc -l <<< "$ALIASES")" -eq 1 ]; then
+              echo "::warning::RELEASE_KEY_ALIAS is not in the keystore, using its only key"
+              export CHAPTER_UPLOAD_KEY_ALIAS="$ALIASES"
+            else
+              echo "::error::RELEASE_KEY_ALIAS is not in the keystore"
+              exit 1
+            fi
+          fi
+          ./gradlew :app:bundleRelease :app:lintRelease testDebugUnitTest :core:model:test
 
       # Universal APK from the bundle: proves the bundle is valid and gives the 16 KB check and
       # size something to read.
