@@ -5,6 +5,12 @@ on:
   push:
     tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      play_status:
+        description: 'Play internal-track release status (draft until the app has been published once)'
+        type: choice
+        options: [ draft, completed ]
+        default: draft
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -93,3 +99,43 @@ jobs:
           fi
           gh release create "v$NAME" "$OUT"/* --draft --target "$GITHUB_SHA" \
             --title "Chapter $NAME (Play)" --notes-file "$NOTES"
+
+      # Upload to the internal testing track through the Play Developer API (no third-party action).
+      # Skipped until PLAY_SERVICE_ACCOUNT_JSON exists. Never touches production: promote in Console.
+      - name: Upload to Play internal track
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          NAME: ${{ steps.version.outputs.name }}
+          STATUS: ${{ inputs.play_status || 'draft' }}
+        run: |
+          set -o pipefail
+          if [ -z "$PLAY_JSON" ]; then
+            echo "PLAY_SERVICE_ACCOUNT_JSON not set, skipping Play upload" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/play.json" --quiet
+          TOKEN="$(gcloud auth print-access-token --scopes=https://www.googleapis.com/auth/androidpublisher)"
+          echo "::add-mask::$TOKEN"
+          rm "$RUNNER_TEMP/play.json"
+          PKG=com.audio.nplayer
+          API=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PKG
+          UPLOAD=https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$PKG
+          call() { curl -sS --fail-with-body --retry 2 -H "Authorization: Bearer $TOKEN" "$@"; }
+
+          EDIT="$(call -X POST "$API/edits" | jq -r .id)"
+          CODE="$(call -X POST -H 'Content-Type: application/octet-stream' \
+            --data-binary @app/build/outputs/bundle/release/app-release.aab \
+            "$UPLOAD/edits/$EDIT/bundles?uploadType=media" | jq -r .versionCode)"
+          [[ "$EDIT" != null && "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::Play upload failed"; exit 1; }
+          NOTES=docs/release/notes/$NAME.txt
+          [ -f "$NOTES" ] || : > "$RUNNER_TEMP/empty.txt"
+          [ -f "$NOTES" ] || NOTES="$RUNNER_TEMP/empty.txt"
+          jq -n --arg code "$CODE" --arg status "$STATUS" --rawfile notes "$NOTES" '
+            {track: "internal", releases: [{versionCodes: [$code], status: $status,
+              releaseNotes: (if ($notes | length) > 0 then [{language: "en-US", text: ($notes | rtrimstr("\n"))}] else [] end)}]}
+          ' > "$RUNNER_TEMP/track.json"
+          call -X PUT -H 'Content-Type: application/json' --data @"$RUNNER_TEMP/track.json" \
+            "$API/edits/$EDIT/tracks/internal" > /dev/null
+          call -X POST "$API/edits/$EDIT:commit" > /dev/null
+          echo "Uploaded versionCode $CODE to the internal track ($STATUS)" >> "$GITHUB_STEP_SUMMARY"
