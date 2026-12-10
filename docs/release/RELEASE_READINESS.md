@@ -138,12 +138,12 @@ All from `gradle/libs.versions.toml`. No ads, analytics, crash reporting, Fireba
 
 | Dependency | Version | Data collection |
 |---|---|---|
-| AndroidX core, activity, lifecycle, navigation, Compose BOM, material3, adaptive | 1.19.1 / 1.13.0 / 2.11.0 / 2.10.2 / 2026.09.00 | None |
-| Room, DataStore, WorkManager, Glance, Palette, profileinstaller | 2.8.5 / 1.2.1 / 2.12.0 / 1.2.0 / 1.0.0 | None (on device) |
+| AndroidX core, activity, lifecycle, navigation, Compose BOM, material3, adaptive | 1.19.1 / 1.13.0 / 2.11.1 / 2.10.2 / 2026.12.00 | None |
+| Room, DataStore, WorkManager, Glance, Palette, profileinstaller | 2.8.5 / 1.3.0 / 2.12.0 / 1.2.0 / 1.1.0 | None (on device) |
 | Media3 exoplayer, session, inspector, ui-compose | 1.11.1 | None |
-| Hilt, androidx.hilt | 2.60.1 / 1.4.0 | None |
-| Coil 3 (compose only, no network module) | 3.6.3 | None; loads local files and in-memory bytes |
-| kotlinx coroutines, serialization | 1.11.0 / 1.12.0 | None |
+| Hilt, androidx.hilt | 2.61 / 1.4.0 | None |
+| Coil 3 (compose only, no network module) | 3.7.0 | None; loads local files and in-memory bytes |
+| kotlinx coroutines, serialization | 1.11.0 / 1.13.0 | None |
 
 Google Play SDK Index: none of these are listed with data-collection or policy warnings to my knowledge, but the index cannot be queried from here. Check Play Console > Test and release > App bundle explorer after the first upload for SDK warnings. Versions are current per the build log; lint version-nag checks are disabled on purpose (`KotlinAndroid.kt`).
 
