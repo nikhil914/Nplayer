@@ -9,26 +9,36 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.audio.nplayer.R
 import com.audio.nplayer.core.designsystem.component.AppChromeState
 import com.audio.nplayer.core.designsystem.component.HideMiniPlayer
 import com.audio.nplayer.core.designsystem.component.LocalAppChrome
+import com.audio.nplayer.core.designsystem.component.chromeHeight
 import com.audio.nplayer.core.designsystem.theme.ChapterMotion
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.feature.book.navigation.EditBookDestination
@@ -51,6 +61,8 @@ fun ChapterApp(
     onboardingCompleted: Boolean,
     openOnLibrary: Boolean = false,
     youNeedsAttention: Boolean = false,
+    updateReady: Boolean = false,
+    onInstallUpdate: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     // Start destination is fixed for the lifetime of this composition (avoids graph rebuilds).
@@ -123,8 +135,34 @@ fun ChapterApp(
                     onHeight = { barHeight = it },
                 )
             }
+            UpdateReadySnackbar(
+                visible = updateReady,
+                onRestart = onInstallUpdate,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = if (showChrome && useRail) ChapterTheme.spacing.railWidth else 0.dp, bottom = chromeHeight() + 8.dp),
+            )
         }
     }
+}
+
+/** A downloaded Play update waits for the user: restarting installs it. */
+@Composable
+private fun UpdateReadySnackbar(visible: Boolean, onRestart: () -> Unit, modifier: Modifier = Modifier) {
+    val host = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val restart by rememberUpdatedState(onRestart)
+    LaunchedEffect(visible) {
+        if (!visible) return@LaunchedEffect
+        val result = host.showSnackbar(
+            message = resources.getString(R.string.update_downloaded),
+            actionLabel = resources.getString(R.string.update_restart),
+            duration = SnackbarDuration.Indefinite,
+        )
+        if (result == SnackbarResult.ActionPerformed) restart()
+    }
+    SnackbarHost(hostState = host, modifier = modifier)
 }
 
 /** Screens that cover the chrome: onboarding and Edit details (focused editing). */

@@ -23,12 +23,14 @@ import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.core.model.DisplaySettings
 import com.audio.nplayer.core.model.ThemeMode
 import com.audio.nplayer.ui.ChapterApp
+import com.audio.nplayer.update.InAppUpdater
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+    private val updater = InAppUpdater(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val youNeedsAttention by viewModel.youNeedsAttention.collectAsStateWithLifecycle()
+            val updateReady by updater.readyToInstall.collectAsStateWithLifecycle()
             val ready = state as? MainUiState.Ready ?: return@setContent
             val dark = ready.display.isDark()
             SystemBarsEffect(dark)
@@ -50,6 +53,8 @@ class MainActivity : ComponentActivity() {
                     onboardingCompleted = ready.onboardingCompleted,
                     openOnLibrary = ready.display.openOnLibrary,
                     youNeedsAttention = youNeedsAttention,
+                    updateReady = updateReady,
+                    onInstallUpdate = updater::completeUpdate,
                 )
             }
         }

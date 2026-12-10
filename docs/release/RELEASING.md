@@ -43,6 +43,15 @@ Repeatable checklist. Debug builds for Obtainium keep coming from every push to 
 9. Production: staged rollout 10%, then 25%, 50%, 100%, one to three days apart.
 10. Publish the draft GitHub release (keeps the bundle and mapping for crash decoding).
 
+## In-app updates
+
+The app checks Play for a newer version each time it starts (release builds installed from Play only).
+
+- Priority 0-3: users get Play's optional update dialog. The download runs in the background and a "Restart" snackbar installs it. A declined version is offered again after 3 days.
+- Priority 4-5: Play's full-screen update blocks the app until it is installed. Use only for critical fixes.
+- The priority can only be set through the API: run the Release workflow by hand and pick `update_priority`. Tag pushes use 0. It cannot be changed after the release is created.
+- To test: install a build from the internal track, upload a higher version, then open Play Store > Chapter once so Play sees the update before you open the app.
+
 ## Halt rule
 
 Halt the rollout (Production > Manage release > Halt rollout) if any of these happen:
