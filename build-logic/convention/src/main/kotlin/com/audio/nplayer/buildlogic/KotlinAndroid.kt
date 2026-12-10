@@ -15,7 +15,11 @@ private val JAVA_VERSION = JavaVersion.VERSION_17
 
 internal fun Project.configureAndroidApplication(extension: ApplicationExtension) {
     extension.apply {
-        compileSdk = libs.intVersion("compileSdk")
+        compileSdk {
+            version = release(libs.intVersion("compileSdk")) {
+                minorApiLevel = libs.intVersion("compileSdkMinor")
+            }
+        }
         defaultConfig {
             minSdk = libs.intVersion("minSdk")
             targetSdk = libs.intVersion("targetSdk")
@@ -38,7 +42,11 @@ internal fun Project.configureAndroidApplication(extension: ApplicationExtension
 
 internal fun Project.configureAndroidLibrary(extension: LibraryExtension) {
     extension.apply {
-        compileSdk = libs.intVersion("compileSdk")
+        compileSdk {
+            version = release(libs.intVersion("compileSdk")) {
+                minorApiLevel = libs.intVersion("compileSdkMinor")
+            }
+        }
         defaultConfig {
             minSdk = libs.intVersion("minSdk")
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

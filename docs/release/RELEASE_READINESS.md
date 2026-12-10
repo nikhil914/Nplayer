@@ -7,7 +7,7 @@ Phase 1 audit, read only. Audited commit `75f3a0a` (main, 2026-12-01) on 2026-12
 | Store title (working) | Chapter |
 | Package | `com.audio.nplayer` (release), `com.audio.nplayer.debug` (debug) |
 | Module | `:app`, plus 8 `:core:*`, 5 `:feature:*` and `:widget` libraries |
-| SDK levels | minSdk 26, targetSdk 36, compileSdk 37 (`gradle/libs.versions.toml:4-6`) |
+| SDK levels | minSdk 26, targetSdk 36, compileSdk 37.1 (`gradle/libs.versions.toml:4-6`) |
 | Current version | `0.16.0-m16`, versionCode `1000 + CI run number` on CI (last: 1046), 18 locally |
 | CI | GitHub Actions, `.github/workflows/ci.yml` |
 | Build environment | No Android SDK in the audit environment. Evidence comes from source, the CI-built APK of run 46 (`0.16.0-m16.46`, debug variant) and its decoded manifest. |
@@ -62,7 +62,7 @@ Phase 1 blockers, for the record: debug-key signing, no `.aab`, fragile versionC
 | C. Bundle | Archive `mapping.txt` and native symbols, upload to Play | Not archived | FIX: [#4](https://github.com/nikhil914/Nplayer/pull/4) | Attach `mapping.txt` to the GitHub release; native libs are AndroidX prebuilts, no symbols to upload |
 | C. Bundle | Check bundle with bundletool / APK Analyzer | Not done | FIX: [#4](https://github.com/nikhil914/Nplayer/pull/4) | Add a `bundletool build-apks` + size report step to the release job |
 | C. Bundle | No release build on every push | Main pushes build debug + `assembleRelease` for checks only, publish debug APK for Obtainium | PASS | Keep; add the separate tag-triggered release job |
-| D. Target SDK | New apps and updates target API 36 since 31 Aug 2026 | `targetSdk = "36"`, `compileSdk = "37"` (`libs.versions.toml:4-5`) | PASS | Plan API 37 before Aug 2027 (announced) |
+| D. Target SDK | New apps and updates target API 36 since 31 Aug 2026 | `targetSdk = "36"`, `compileSdk = "37"` (minor 1) (`libs.versions.toml:4-5`) | PASS | Plan API 37 before Aug 2027 (announced) |
 | D. Target SDK | minSdk chosen on purpose | 26 (Android 8.0) | PASS | Note reach in store listing plan |
 | D. Edge-to-edge | Draw behind system bars, apply insets | `enableEdgeToEdge()` (`MainActivity.kt:35`) | PASS | |
 | D. Predictive back | OnBackInvokedCallback / BackHandler | `android:enableOnBackInvokedCallback="true"` (`app/src/main/AndroidManifest.xml`), Compose navigation | PASS | |
@@ -138,12 +138,12 @@ All from `gradle/libs.versions.toml`. No ads, analytics, crash reporting, Fireba
 
 | Dependency | Version | Data collection |
 |---|---|---|
-| AndroidX core, activity, lifecycle, navigation, Compose BOM, material3, adaptive | 1.19.1 / 1.13.0 / 2.11.0 / 2.10.2 / 2026.09.00 | None |
-| Room, DataStore, WorkManager, Glance, Palette, profileinstaller | 2.8.5 / 1.2.1 / 2.12.0 / 1.2.0 / 1.0.0 | None (on device) |
+| AndroidX core, activity, lifecycle, navigation, Compose BOM, material3, adaptive | 1.19.1 / 1.13.0 / 2.11.1 / 2.10.2 / 2026.12.00 | None |
+| Room, DataStore, WorkManager, Glance, Palette, profileinstaller | 2.8.5 / 1.3.0 / 2.12.0 / 1.2.0 / 1.1.0 | None (on device) |
 | Media3 exoplayer, session, inspector, ui-compose | 1.11.1 | None |
-| Hilt, androidx.hilt | 2.60.1 / 1.4.0 | None |
-| Coil 3 (compose only, no network module) | 3.6.3 | None; loads local files and in-memory bytes |
-| kotlinx coroutines, serialization | 1.11.0 / 1.12.0 | None |
+| Hilt, androidx.hilt | 2.61 / 1.4.0 | None |
+| Coil 3 (compose only, no network module) | 3.7.0 | None; loads local files and in-memory bytes |
+| kotlinx coroutines, serialization | 1.11.0 / 1.13.0 | None |
 
 Google Play SDK Index: none of these are listed with data-collection or policy warnings to my knowledge, but the index cannot be queried from here. Check Play Console > Test and release > App bundle explorer after the first upload for SDK warnings. Versions are current per the build log; lint version-nag checks are disabled on purpose (`KotlinAndroid.kt`).
 
