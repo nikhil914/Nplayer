@@ -1,8 +1,9 @@
 [versions]
 # --- SDK levels (single source of truth; read by build-logic) ---
-# AndroidX stable (Compose 1.12, Navigation 2.10, Hilt 1.4) requires compiling against 37.
-# targetSdk stays 36 per spec, so runtime behaviour is API 36.
+# AndroidX stable (Compose 1.13, Navigation 2.10, Hilt 1.4) and Coil 3.7 require compiling
+# against 37.1. targetSdk stays 36 per spec, so runtime behaviour is API 36.
 compileSdk = "37"
+compileSdkMinor = "1"
 targetSdk = "36"
 minSdk = "26"
 jvmTarget = "17"

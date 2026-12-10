@@ -32,7 +32,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Install SDK platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.1.0" > /dev/null
 
       # ---- Debug APK first, so it is published even if later checks fail ----
       - name: Build debug APK
@@ -122,7 +122,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Install SDK platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.1.0" > /dev/null
 
       - name: Free disk space for the emulator
         run: |
