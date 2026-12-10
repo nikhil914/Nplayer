@@ -32,6 +32,9 @@ palette = "1.1.0"
 # --- Media ---
 media3 = "1.11.1"
 
+# --- Google Play ---
+playAppUpdate = "2.1.0"
+
 # --- DI ---
 hilt = "2.61"
 androidxHilt = "1.4.0"
@@ -94,6 +97,9 @@ androidx-media3-session = { module = "androidx.media3:media3-session", version.r
 androidx-media3-common-ktx = { module = "androidx.media3:media3-common-ktx", version.ref = "media3" }
 androidx-media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
 androidx-media3-ui-compose-material3 = { module = "androidx.media3:media3-ui-compose-material3", version.ref = "media3" }
+
+# Google Play
+play-app-update = { module = "com.google.android.play:app-update", version.ref = "playAppUpdate" }
 
 # DI
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }

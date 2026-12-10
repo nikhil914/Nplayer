@@ -8,4 +8,7 @@
     <string name="tab_search">Search</string>
     <string name="tab_you">You</string>
     <string name="tab_needs_attention">%1$s, needs attention</string>
+    <!-- In-app update (Play) -->
+    <string name="update_downloaded">Update downloaded</string>
+    <string name="update_restart">Restart</string>
 </resources>
