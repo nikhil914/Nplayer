@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.database.repository.LibraryRepository
 import com.audio.nplayer.core.media.PlayerConnection
+import com.audio.nplayer.core.media.di.ApplicationScope
 import com.audio.nplayer.core.model.Bookmark
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +39,7 @@ data class BookmarksUiState(
 class BookmarksViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val player: PlayerConnection,
+    @ApplicationScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -87,12 +90,11 @@ class BookmarksViewModel @Inject constructor(
         }
     }
 
-    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     override fun onCleared() {
         // Leaving the screen with a pending delete still deletes it.
         val ids = pendingDelete.value
         if (ids.isNotEmpty()) {
-            kotlinx.coroutines.GlobalScope.launch { ids.forEach { library.deleteBookmark(it) } }
+            appScope.launch { ids.forEach { library.deleteBookmark(it) } }
         }
     }
 
