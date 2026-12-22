@@ -40,6 +40,9 @@ interface LibraryActions {
     suspend fun setHidden(bookIds: List<Long>, hidden: Boolean)
     suspend fun markFinished(bookIds: List<Long>)
     suspend fun markUnfinished(bookIds: List<Long>)
+    /** The listener's own rating (1–5, null clears it) and note. Defaults do nothing so test fakes need not implement them. */
+    suspend fun setRating(bookId: Long, rating: Int?) {}
+    suspend fun setReviewNote(bookId: Long, note: String?) {}
     /** Position back to the start, status Not started. */
     suspend fun resetProgress(bookIds: List<Long>)
     suspend fun updateDetails(bookId: Long, edit: BookDetailsEdit)
@@ -87,8 +90,11 @@ internal class RoomLibraryActions @Inject constructor(
 
     override suspend fun setFavorite(bookId: Long, favorite: Boolean) = bookDao.setFavorite(bookId, favorite)
     override suspend fun setHidden(bookIds: List<Long>, hidden: Boolean) = bookDao.setHidden(bookIds, hidden)
-    override suspend fun markFinished(bookIds: List<Long>) = bookDao.setStatuses(bookIds, BookStatus.FINISHED.name)
-    override suspend fun markUnfinished(bookIds: List<Long>) = bookDao.setStatuses(bookIds, BookStatus.IN_PROGRESS.name)
+    override suspend fun markFinished(bookIds: List<Long>) = bookDao.markFinished(bookIds, System.currentTimeMillis())
+    override suspend fun markUnfinished(bookIds: List<Long>) = bookDao.markUnfinished(bookIds)
+
+    override suspend fun setRating(bookId: Long, rating: Int?) = bookDao.setRating(bookId, rating?.coerceIn(1, 5))
+    override suspend fun setReviewNote(bookId: Long, note: String?) = bookDao.setReviewNote(bookId, note?.trim()?.ifEmpty { null })
 
     override suspend fun resetProgress(bookIds: List<Long>) = db.withTransaction {
         bookIds.forEach { positionDao.delete(it) }

@@ -41,8 +41,28 @@ class ListeningStatsTest {
         val run = listOf(s(1, 18, 9, 10), s(1, 19, 9, 10), s(1, 20, 9, 10))
         assertEquals(3, ListeningStatsCalculator.compute(run, now, zone).streakDays)
         assertEquals(4, ListeningStatsCalculator.compute(run + s(1, 21, 9, 2), now, zone).streakDays)
-        // Under a minute doesn't count, and a gap ends the streak.
-        assertEquals(1, ListeningStatsCalculator.compute(listOf(s(1, 20, 9, 10), s(1, 18, 9, 10)), now, zone).streakDays)
+    }
+
+    private fun streak(vararg days: Int) = ListeningStatsCalculator.compute(days.map { s(1, it, 9, 10) }, now, zone).streakDays
+
+    @Test
+    fun `one missed day in seven is forgiven but not counted`() {
+        assertEquals(2, streak(20, 18))
+        assertEquals(2, streak(19, 18)) // yesterday missed, today still open
+        assertEquals(1, streak(20, 17)) // two in a row end it
+        assertEquals(0, streak(18, 17))
+        assertEquals(2, streak(20, 18, 16)) // the second miss is within the same seven days
+        assertEquals(12, streak(21, 20, 18, 17, 16, 15, 14, 13, 11, 10, 9, 8)) // misses on the 19th and 12th
+    }
+
+    @Test
+    fun `the week starts on the region's first day`() {
+        val sessions = listOf(s(1, 21, 8, 30), s(1, 19, 8, 20), s(1, 18, 8, 10)) // the 21st is a Wednesday
+        val monday = ListeningStatsCalculator.compute(sessions, now, zone, java.time.DayOfWeek.MONDAY)
+        assertEquals(50 * 60_000L, monday.weekMs)
+        assertEquals(LocalDate.of(2026, 10, 19), monday.week.first().date)
+        assertEquals(7, monday.week.size)
+        assertEquals(60 * 60_000L, ListeningStatsCalculator.compute(sessions, now, zone, java.time.DayOfWeek.SUNDAY).weekMs)
     }
 
     @Test

@@ -230,6 +230,8 @@ internal class MediaControllerPlayerConnection @Inject constructor(
     override fun setSleepTimerEndOfChapter() = sendSleep(SleepTimerSession.SET_END_OF_CHAPTER)
     override fun cancelSleepTimer() = sendSleep(SleepTimerSession.CANCEL)
     override fun extendSleepTimer() = sendSleep(SleepTimerSession.EXTEND)
+    override fun addSleepMinutes(minutes: Int) =
+        sendSleep(SleepTimerSession.ADD_MINUTES, Bundle().apply { putInt(SleepTimerSession.ARG_MINUTES, minutes) })
 
     private fun sendSleep(action: String, args: Bundle = Bundle.EMPTY) = withController { c ->
         c.sendCustomCommand(SessionCommand(action, Bundle.EMPTY), args)

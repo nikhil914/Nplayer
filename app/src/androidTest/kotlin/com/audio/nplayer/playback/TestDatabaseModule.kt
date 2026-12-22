@@ -49,6 +49,7 @@ object TestDatabaseModule {
     @Provides fun chapterDao(db: ChapterDatabase): ChapterDao = db.chapterDao()
     @Provides fun remoteServerDao(db: ChapterDatabase): com.audio.nplayer.core.database.dao.RemoteServerDao = db.remoteServerDao()
     @Provides fun transcriptDao(db: ChapterDatabase): com.audio.nplayer.core.database.dao.TranscriptDao = db.transcriptDao()
+    @Provides fun sleepStopDao(db: ChapterDatabase): com.audio.nplayer.core.database.dao.SleepStopDao = db.sleepStopDao()
     @Provides fun playbackPositionDao(db: ChapterDatabase): PlaybackPositionDao = db.playbackPositionDao()
     @Provides fun bookmarkDao(db: ChapterDatabase): BookmarkDao = db.bookmarkDao()
     @Provides fun seekHistoryDao(db: ChapterDatabase): SeekHistoryDao = db.seekHistoryDao()

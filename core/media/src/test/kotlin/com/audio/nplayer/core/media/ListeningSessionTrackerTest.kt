@@ -50,6 +50,21 @@ class ListeningSessionTrackerTest {
     }
 
     @Test
+    fun `sessions remember where they began and ended`() {
+        tracker.start(1, 0, positionMs = 5_000)
+        advance(30_000)
+        tracker.onPosition(1, 35_000)
+        tracker.onPosition(2, 0) // the next book is already loaded when the switch is noticed
+        assertEquals(Session(1, 1_000_000, 1_030_000, 30_000, 0, 5_000, 35_000), tracker.start(2, 0, positionMs = 100))
+        advance(5 * 60_000L)
+        tracker.onPosition(2, 300_100)
+        assertEquals(300_100L, tracker.checkpoint(0)?.endPositionMs)
+        advance(10_000)
+        tracker.onPosition(2, 310_100)
+        assertEquals(300_100L to 310_100L, tracker.stop(0)?.let { it.startPositionMs to it.endPositionMs })
+    }
+
+    @Test
     fun `wall-clock changes don't distort listened time`() {
         tracker.start(1, 0)
         elapsed += 20_000

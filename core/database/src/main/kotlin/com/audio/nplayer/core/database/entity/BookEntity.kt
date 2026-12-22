@@ -48,6 +48,10 @@ data class BookEntity(
     @ColumnInfo(name = "skipped_files", defaultValue = "0") val skippedFiles: Int = 0,
     /** Home-server books: the server's version of the book, to skip unchanged ones on sync (v4). */
     @ColumnInfo(name = "remote_version") val remoteVersion: String? = null,
+    /** The listener's own rating, 1–5 (v5). */
+    val rating: Int? = null,
+    /** The listener's own note about the book, written after finishing it (v5). */
+    @ColumnInfo(name = "review_note") val reviewNote: String? = null,
 )
 
 object EditedField {

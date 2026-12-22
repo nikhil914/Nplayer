@@ -22,6 +22,7 @@ data class SleepDecision(
  * - "End of chapter" pauses when playback crosses the end of the chapter that was current
  *   when it was set (re-armed when the user seeks elsewhere).
  * - Optional fade: volume falls linearly over the last [FADE_MS] of listening time.
+ * - "+10 min": adds time to whatever is left; also resumes within [GRACE_MS] after it fired.
  * - Shake: restarts a running timer; within [GRACE_MS] after it fired, restarts it and resumes.
  */
 class SleepTimer(private val clock: () -> Long) {
@@ -91,6 +92,33 @@ class SleepTimer(private val clock: () -> Long) {
                 true
             }
             else -> false
+        }
+    }
+
+    /**
+     * "Still listening": gives the listener [minutes] more. "End of chapter" becomes a minutes timer.
+     * Returns true if playback should resume because the timer fired less than [GRACE_MS] ago.
+     */
+    fun addMinutes(minutes: Int): Boolean {
+        require(minutes > 0)
+        val added = minutes * 60_000L
+        val fired = firedAt
+        return when (val m = mode) {
+            is Mode.Minutes -> {
+                if (lastTickAt != null) consumeElapsed()
+                remainingMs += added
+                if (remainingMs > m.totalMs) mode = Mode.Minutes(remainingMs)
+                false
+            }
+            Mode.EndOfChapter -> {
+                start(Mode.Minutes(added))
+                false
+            }
+            null -> {
+                val resume = fired != null && clock() - fired <= GRACE_MS
+                if (resume) start(Mode.Minutes(added))
+                resume
+            }
         }
     }
 

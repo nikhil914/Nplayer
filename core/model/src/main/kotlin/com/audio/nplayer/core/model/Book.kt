@@ -27,6 +27,9 @@ data class Book(
     val isMissing: Boolean,
     /** The library folder (or device storage) this book was found in. */
     val libraryRootId: Long = 0,
+    /** The listener's own rating (1–5) and note. */
+    val rating: Int? = null,
+    val reviewNote: String? = null,
 )
 
 enum class BookStatus { NOT_STARTED, IN_PROGRESS, FINISHED }

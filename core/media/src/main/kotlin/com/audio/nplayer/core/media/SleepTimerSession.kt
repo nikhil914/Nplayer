@@ -13,9 +13,12 @@ object SleepTimerSession {
     const val SET_END_OF_CHAPTER = "com.audio.nplayer.sleep.SET_END_OF_CHAPTER"
     const val CANCEL = "com.audio.nplayer.sleep.CANCEL"
     const val EXTEND = "com.audio.nplayer.sleep.EXTEND"
+    /** Adds [ARG_MINUTES] (default [STILL_LISTENING_MINUTES]) to a running or just-fired timer. */
+    const val ADD_MINUTES = "com.audio.nplayer.sleep.ADD_MINUTES"
     const val ARG_MINUTES = "minutes"
+    const val STILL_LISTENING_MINUTES = 10
 
-    val commands: List<SessionCommand> = listOf(SET_MINUTES, SET_END_OF_CHAPTER, CANCEL, EXTEND).map { SessionCommand(it, Bundle.EMPTY) }
+    val commands: List<SessionCommand> = listOf(SET_MINUTES, SET_END_OF_CHAPTER, CANCEL, EXTEND, ADD_MINUTES).map { SessionCommand(it, Bundle.EMPTY) }
 
     private const val KIND = "sleep_kind"
     private const val TOTAL = "sleep_total_ms"

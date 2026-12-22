@@ -125,13 +125,15 @@ class ChapterAwarePlayer(player: Player) : ForwardingPlayer(player) {
 
     override fun getRepeatMode(): Int = if (repeatChapter) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
-    /** Called frequently while playing: loops back to the chapter start just before its end. */
-    fun enforceRepeatChapter() {
-        if (!repeatChapter) return
+    /** Called frequently while playing: loops back to the chapter start just before its end. Returns true if it did. */
+    fun enforceRepeatChapter(): Boolean {
+        if (!repeatChapter) return false
         val chapters = activeChapters()
         val index = chapters.indexAtGlobal(globalPosition())
-        val chapter = chapters.getOrNull(index) ?: return
-        if (globalPosition() >= chapter.globalEndMs - REPEAT_LEAD_MS) seekToGlobal(chapter.globalStartMs)
+        val chapter = chapters.getOrNull(index) ?: return false
+        if (globalPosition() < chapter.globalEndMs - REPEAT_LEAD_MS) return false
+        seekToGlobal(chapter.globalStartMs)
+        return true
     }
 
     // ---- Auto-rewind hook ----

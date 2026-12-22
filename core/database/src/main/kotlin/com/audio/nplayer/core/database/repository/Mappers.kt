@@ -21,6 +21,7 @@ fun BookEntity.toModel() = Book(
     totalDurationMs = totalDurationMs, addedAt = addedAt, lastPlayedAt = lastPlayedAt,
     status = BookStatus.entries.firstOrNull { it.name == status } ?: BookStatus.NOT_STARTED,
     playbackSpeed = playbackSpeed, isFavorite = isFavorite, isMissing = isMissing, libraryRootId = libraryRootId,
+    rating = rating, reviewNote = reviewNote,
 )
 
 fun BookWithPosition.toModel() = BookListItem(book = book.toModel(), globalPositionMs = globalPositionMs)

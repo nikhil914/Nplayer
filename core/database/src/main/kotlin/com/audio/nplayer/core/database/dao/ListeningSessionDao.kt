@@ -14,6 +14,9 @@ interface ListeningSessionDao {
     @Query("SELECT * FROM listening_session ORDER BY started_at")
     fun observeAll(): Flow<List<ListeningSessionEntity>>
 
+    @Query("SELECT * FROM listening_session WHERE book_id = :bookId ORDER BY started_at")
+    fun observeForBook(bookId: Long): Flow<List<ListeningSessionEntity>>
+
     @Query("SELECT * FROM listening_session ORDER BY started_at")
     suspend fun getAll(): List<ListeningSessionEntity>
 }

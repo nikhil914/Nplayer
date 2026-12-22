@@ -253,6 +253,14 @@ class PlaybackServiceTest {
         assertEquals(1, onMain { currentMediaItemIndex })
         assertTrue(onMain { currentPosition } < 1_000)
         waitUntil(message = "timer off") { onMain { sessionExtras.getString("sleep_kind") == null } }
+        waitUntil(message = "place kept") { db.sleepStopDao().get(bookId) != null }
+        assertTrue(db.sleepStopDao().get(bookId)!!.lastTouchMs in 16_000..19_000)
+
+        // Awake after all: "+10 min" right after the stop resumes and forgets the place.
+        onMain { sendCustomCommand(SessionCommand(SLEEP_ADD, Bundle.EMPTY), Bundle.EMPTY) }
+        waitUntil(message = "resumed") { onMain { isPlaying && sessionExtras.getString("sleep_kind") == "countdown" } }
+        assertEquals(600_000L, onMain { sessionExtras.getLong("sleep_total_ms") })
+        waitUntil(message = "place forgotten") { db.sleepStopDao().get(bookId) == null }
     }
 
     @Test
@@ -305,6 +313,8 @@ class PlaybackServiceTest {
             assertEquals(bookId, session.bookId)
             assertTrue("listened ${session.listenedMs}", session.listenedMs >= 5_000)
             assertTrue("saved ${session.silenceSkippedMs}", session.silenceSkippedMs >= 5_000)
+            assertTrue("from ${session.startPositionMs}", session.startPositionMs!! < 3_000)
+            assertTrue("to ${session.endPositionMs}", session.endPositionMs!! >= 20_000)
         } finally {
             settings.setSkipSilence(false)
         }
@@ -312,6 +322,7 @@ class PlaybackServiceTest {
 
     private companion object {
         const val SLEEP_MINUTES = "com.audio.nplayer.sleep.SET_MINUTES"
+        const val SLEEP_ADD = "com.audio.nplayer.sleep.ADD_MINUTES"
         const val SLEEP_END_OF_CHAPTER = "com.audio.nplayer.sleep.SET_END_OF_CHAPTER"
         const val SLEEP_CANCEL = "com.audio.nplayer.sleep.CANCEL"
     }

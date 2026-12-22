@@ -193,6 +193,8 @@ class RemoteLibrary @Inject constructor(
             isMissing = false,
             isHidden = existing?.isHidden ?: false,
             userEditedFields = edited,
+            rating = existing?.rating,
+            reviewNote = existing?.reviewNote,
         )
         return db.withTransaction {
             val bookId = if (existing == null) books.insert(entity) else entity.id.also { books.update(entity) }
@@ -248,7 +250,9 @@ class RemoteLibrary @Inject constructor(
             progress.globalMs > 0 -> BookStatus.IN_PROGRESS
             else -> null
         }
-        status?.let { books.setStatus(bookId, it.name) }
+        // The server's own date, so a first sync doesn't count old books as finished today.
+        if (status == BookStatus.FINISHED) books.markFinished(listOf(bookId), progress.updatedAt)
+        else status?.let { books.setStatus(bookId, it.name) }
         if (progress.globalMs > 0) books.setLastPlayedIfOlder(bookId, progress.updatedAt)
     }
 

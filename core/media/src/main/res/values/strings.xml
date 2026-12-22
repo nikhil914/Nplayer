@@ -26,4 +26,8 @@
         <item quantity="one">Sleep timer started: %1$d minute</item>
         <item quantity="other">Sleep timer started: %1$d minutes</item>
     </plurals>
+    <plurals name="media_add_sleep_minutes">
+        <item quantity="one">%1$d more minute</item>
+        <item quantity="other">%1$d more minutes</item>
+    </plurals>
 </resources>

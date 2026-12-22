@@ -15,26 +15,33 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import com.audio.nplayer.core.database.dao.BookDao
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.MediaExtras.bookId
 import com.audio.nplayer.core.media.MediaExtras.savedAt
 import com.audio.nplayer.core.media.NowPlayingSink
 import com.audio.nplayer.core.media.PlaybackSnapshot
+import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.media3.common.C
 import com.audio.nplayer.core.database.dao.BookmarkDao
 import com.audio.nplayer.core.database.entity.BookmarkEntity
 import com.audio.nplayer.core.media.MediaExtras.fileId
+import com.audio.nplayer.core.media.MediaExtras.fileStartMs
 import com.audio.nplayer.core.media.ServiceCommands
+import com.audio.nplayer.core.media.SleepTimerSession
 import com.audio.nplayer.core.media.logic.AutoSleepRule
 import com.audio.nplayer.core.media.logic.IntroOutroRule
 import com.audio.nplayer.core.model.AutomationSettings
 import com.audio.nplayer.core.model.SleepSettings
+import com.audio.nplayer.core.model.SleepStop
 import java.time.LocalTime
 import com.audio.nplayer.core.database.dao.ListeningSessionDao
+import com.audio.nplayer.core.database.dao.SleepStopDao
 import com.audio.nplayer.core.database.entity.ListeningSessionEntity
+import com.audio.nplayer.core.database.entity.SleepStopEntity
 import com.audio.nplayer.core.media.R
 import com.audio.nplayer.core.media.di.ApplicationScope
 import com.audio.nplayer.core.media.logic.ListeningSessionTracker
@@ -46,7 +53,6 @@ import com.audio.nplayer.core.media.logic.FinishedRule
 import com.audio.nplayer.core.media.logic.PlaybackErrors
 import com.audio.nplayer.core.media.position.PositionStore
 import com.audio.nplayer.core.media.queue.BookQueueLoader
-import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.PlaybackSettings
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -78,6 +84,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var sinks: Set<@JvmSuppressWildcards NowPlayingSink>
     @Inject lateinit var sessionDao: ListeningSessionDao
     @Inject lateinit var bookmarkDao: BookmarkDao
+    @Inject lateinit var sleepStopDao: SleepStopDao
     @Inject lateinit var streamAuth: com.audio.nplayer.core.model.StreamAuth
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
@@ -99,6 +106,8 @@ class PlaybackService : MediaLibraryService() {
     private val finishedBooks = mutableSetOf<Long>()
     /** Books this service marked Missing after a playback error (un-marked when they play again). */
     private val markedMissing = mutableSetOf<Long>()
+    /** Seeks the service made itself (intro, outro, repeat chapter), which don't show that anyone is awake. */
+    private var ownSeeks = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -107,7 +116,12 @@ class PlaybackService : MediaLibraryService() {
         noisyHandler = BecomingNoisyHandler(this, exoPlayer)
         player.addListener(PlayerEvents())
         equalizer.attach(exoPlayer.audioSessionId)
-        sleepTimer = SleepTimerController(this, player) { session }
+        sleepTimer = SleepTimerController(
+            this, player, { session },
+            onStopped = ::saveSleepStop,
+            onStopUndone = { bookId -> appScope.launch { runCatching { sleepStopDao.delete(bookId) } } },
+            onActiveChanged = { session?.setMediaButtonPreferences(mediaButtons()) },
+        )
 
         session = MediaLibrarySession.Builder(this, player, LibrarySessionCallback(lifecycleScope, queueLoader, browseLibrary, packageName, { settings.allowExternalStart }, sleepTimer::onCommand, ::onServiceCommand))
             .setMediaButtonPreferences(mediaButtons())
@@ -142,6 +156,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         positions.save(player)
+        trackPosition()
         recordSession(sessions.stop(effects.silenceSkippedMs()))
         noisyHandler.release()
         sleepTimer.release()
@@ -155,8 +170,20 @@ class PlaybackService : MediaLibraryService() {
     }
 
     // Notification / lock screen: −N s · play/pause · +N s, N from Settings → Skip back / forward,
-    // plus an optional Bookmark button in the expanded notification.
-    private fun mediaButtons(): List<CommandButton> = skipButtons(settings) + listOfNotNull(bookmarkButton().takeIf { automation.notificationBookmark })
+    // plus "+10 min" while a sleep timer runs and an optional Bookmark button in the expanded notification.
+    private fun mediaButtons(): List<CommandButton> = skipButtons(settings) + listOfNotNull(
+        stillListeningButton().takeIf { sleepTimer.isActive },
+        bookmarkButton().takeIf { automation.notificationBookmark },
+    )
+
+    private fun stillListeningButton(): CommandButton {
+        val minutes = SleepTimerSession.STILL_LISTENING_MINUTES
+        return CommandButton.Builder(CommandButton.ICON_PLUS)
+            .setSessionCommand(SessionCommand(SleepTimerSession.ADD_MINUTES, Bundle.EMPTY))
+            .setDisplayName(resources.getQuantityString(R.plurals.media_add_sleep_minutes, minutes, minutes))
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build()
+    }
 
     private fun bookmarkButton() = CommandButton.Builder(CommandButton.ICON_BOOKMARK_UNFILLED)
         .setSessionCommand(ServiceCommands.commands.first())
@@ -251,6 +278,7 @@ class PlaybackService : MediaLibraryService() {
     private fun skipIntro() {
         if (player.repeatMode == Player.REPEAT_MODE_ONE || sleepTimer.waitsForChapterEnd) return
         val target = IntroOutroRule.introTarget(exoPlayer.currentPosition, fileDurationMs(), introMs, outroMs) ?: return
+        ownSeeks++
         exoPlayer.seekTo(target)
     }
 
@@ -258,6 +286,7 @@ class PlaybackService : MediaLibraryService() {
     private fun skipOutro() {
         if (outroMs <= 0 || player.repeatMode == Player.REPEAT_MODE_ONE || sleepTimer.waitsForChapterEnd) return
         if (!IntroOutroRule.inOutro(exoPlayer.currentPosition, fileDurationMs(), introMs, outroMs, exoPlayer.hasNextMediaItem())) return
+        ownSeeks++
         exoPlayer.seekTo(exoPlayer.currentMediaItemIndex + 1, 0)
     }
 
@@ -289,9 +318,10 @@ class PlaybackService : MediaLibraryService() {
                 if (!player.isPlaying) continue
                 sleepTimer.tick() // before the repeat-chapter loop, so "end of chapter" still wins
                 effects.silenceSkippedMs() // keep the skipped-silence total ahead of Media3's resets
-                player.enforceRepeatChapter()
+                if (player.enforceRepeatChapter()) ownSeeks++
                 skipOutro()
                 if (++ticks % TICKS_PER_SECOND != 0) continue
+                trackPosition()
                 player.notifyChapterChange()
                 checkFinished()
                 val seconds = ticks / TICKS_PER_SECOND
@@ -299,6 +329,14 @@ class PlaybackService : MediaLibraryService() {
                 if (seconds % SINK_EVERY_S == 0) publishSnapshot()
                 if (seconds % SESSION_CHECK_S == 0) recordSession(sessions.checkpoint(effects.silenceSkippedMs()))
             }
+        }
+    }
+
+    private fun trackPosition() = sessions.onPosition(player.currentBookId(), player.globalPosition())
+
+    private fun saveSleepStop(stop: SleepStop) {
+        appScope.launch {
+            runCatching { sleepStopDao.upsert(SleepStopEntity(stop.bookId, stop.timerStartMs, stop.lastTouchMs, stop.stoppedMs, stop.stoppedAt)) }
         }
     }
 
@@ -311,8 +349,11 @@ class PlaybackService : MediaLibraryService() {
                     ListeningSessionEntity(
                         bookId = session.bookId, startedAt = session.startedAt, endedAt = session.endedAt,
                         listenedMs = session.listenedMs, silenceSkippedMs = session.silenceSkippedMs,
+                        startPositionMs = session.startPositionMs, endPositionMs = session.endPositionMs,
                     ),
                 )
+                // Listening went on after the sleep timer stopped: the place was found.
+                if (session.listenedMs >= FOUND_PLACE_MS) sleepStopDao.deleteBefore(session.bookId, session.startedAt)
             }
         }
     }
@@ -376,7 +417,7 @@ class PlaybackService : MediaLibraryService() {
         if (bookId in finishedBooks) return
         if (FinishedRule.isFinished(player.globalPosition(), player.bookDuration())) {
             finishedBooks += bookId
-            lifecycleScope.launch { bookDao.setStatus(bookId, BookStatus.FINISHED.name) }
+            lifecycleScope.launch { bookDao.markFinished(listOf(bookId), System.currentTimeMillis()) }
         }
     }
 
@@ -385,8 +426,13 @@ class PlaybackService : MediaLibraryService() {
         return PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    private fun Player.PositionInfo.globalMs(): Long = mediaItem?.mediaMetadata?.extras.fileStartMs() + positionMs.coerceAtLeast(0)
+
     private inner class PlayerEvents : Player.Listener {
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = publishSnapshot()
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) sleepTimer.onTouch()
+            publishSnapshot()
+        }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) = equalizer.attach(audioSessionId)
 
@@ -397,7 +443,8 @@ class PlaybackService : MediaLibraryService() {
             sleepTimer.onIsPlayingChanged(isPlaying)
             val skipped = effects.silenceSkippedMs()
             val bookId = player.currentBookId()
-            recordSession(if (isPlaying && bookId != null) sessions.start(bookId, skipped) else sessions.stop(skipped))
+            trackPosition()
+            recordSession(if (isPlaying && bookId != null) sessions.start(bookId, skipped, player.globalPosition()) else sessions.stop(skipped))
             if (isPlaying) {
                 maybeAutoSleep()
                 skipIntro()
@@ -414,7 +461,11 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
             positions.save(player)
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) sleepTimer.onSeek()
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                sleepTimer.onSeek()
+                val bookId = newPosition.mediaItem?.mediaMetadata?.extras.bookId()
+                if (ownSeeks > 0) ownSeeks-- else if (bookId != null) sleepTimer.onUserSeek(bookId, oldPosition.globalMs(), newPosition.globalMs())
+            }
             player.notifyChapterChange()
         }
 
@@ -423,8 +474,9 @@ class PlaybackService : MediaLibraryService() {
             val bookId = mediaItem?.mediaMetadata?.extras.bookId()
             if (bookId != null && bookId != loadedBookId) {
                 onBookLoaded(bookId, mediaItem)
+                sleepTimer.onTouch()
                 // Another book started while playing: close the previous book's session.
-                if (player.isPlaying) recordSession(sessions.start(bookId, effects.silenceSkippedMs()))
+                if (player.isPlaying) recordSession(sessions.start(bookId, effects.silenceSkippedMs(), player.globalPosition()))
             }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) skipIntro()
             player.notifyChapterChange(force = true)
@@ -459,6 +511,7 @@ class PlaybackService : MediaLibraryService() {
         const val SAVE_EVERY_S = 5
         const val SINK_EVERY_S = 15
         const val SESSION_CHECK_S = 60
+        const val FOUND_PLACE_MS = 2 * 60_000L
         const val TICK_MS = 200L
         const val TICKS_PER_SECOND = 5
     }

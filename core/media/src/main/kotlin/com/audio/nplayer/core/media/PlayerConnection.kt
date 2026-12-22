@@ -52,6 +52,8 @@ interface PlayerConnection {
     fun cancelSleepTimer()
     /** Restart a running timer from its full duration (same as shaking the phone). */
     fun extendSleepTimer()
+    /** "Still listening": [minutes] more on a running timer (or one that fired moments ago). */
+    fun addSleepMinutes(minutes: Int = SleepTimerSession.STILL_LISTENING_MINUTES) {}
 
     /** "Start again" for a finished book: position back to 0, status in progress, play. */
     fun restartBook(bookId: Long)

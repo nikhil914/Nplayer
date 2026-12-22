@@ -50,6 +50,34 @@ data class ListeningSessionEntity(
     @ColumnInfo(name = "listened_ms") val listenedMs: Long,
     /** Audio cut by "Skip silence" during this session (schema v2). */
     @ColumnInfo(name = "silence_skipped_ms", defaultValue = "0") val silenceSkippedMs: Long = 0,
+    /** Book position when the session started and ended (schema v5; null for older sessions). */
+    @ColumnInfo(name = "start_position_ms") val startPositionMs: Long? = null,
+    @ColumnInfo(name = "end_position_ms") val endPositionMs: Long? = null,
+)
+
+/** One row per time a book was finished, so listening again keeps the earlier date (schema v5). */
+@Entity(
+    tableName = "book_finish",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["book_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("book_id")],
+)
+data class BookFinishEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "book_id") val bookId: Long,
+    @ColumnInfo(name = "finished_at") val finishedAt: Long,
+)
+
+/** Where the sleep timer last stopped a book, and the places to go back to (schema v5). */
+@Entity(
+    tableName = "sleep_stop",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["book_id"], onDelete = ForeignKey.CASCADE)],
+)
+data class SleepStopEntity(
+    @PrimaryKey @ColumnInfo(name = "book_id") val bookId: Long,
+    @ColumnInfo(name = "timer_start_ms") val timerStartMs: Long,
+    @ColumnInfo(name = "last_touch_ms") val lastTouchMs: Long,
+    @ColumnInfo(name = "stopped_ms") val stoppedMs: Long,
+    @ColumnInfo(name = "stopped_at") val stoppedAt: Long,
 )
 
 @Entity(tableName = "collection")

@@ -27,5 +27,8 @@ interface SeekHistoryDao {
     }
 
     @Query("SELECT * FROM seek_history WHERE book_id = :bookId ORDER BY created_at DESC, id DESC")
+    fun observeForBook(bookId: Long): kotlinx.coroutines.flow.Flow<List<SeekHistoryEntity>>
+
+    @Query("SELECT * FROM seek_history WHERE book_id = :bookId ORDER BY created_at DESC, id DESC")
     suspend fun getForBook(bookId: Long): List<SeekHistoryEntity>
 }

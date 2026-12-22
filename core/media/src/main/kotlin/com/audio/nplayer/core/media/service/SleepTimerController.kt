@@ -12,9 +12,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.audio.nplayer.core.media.SleepTimerSession
 import com.audio.nplayer.core.media.SleepTimerStatus
+import com.audio.nplayer.core.media.logic.DozeTracker
 import com.audio.nplayer.core.media.logic.ShakeRule
 import com.audio.nplayer.core.media.logic.SleepTimer
 import com.audio.nplayer.core.model.SleepSettings
+import com.audio.nplayer.core.model.SleepStop
 
 /**
  * Runs the [SleepTimer] inside the playback service: applies fade and pause to the player,
@@ -26,6 +28,12 @@ internal class SleepTimerController(
     context: Context,
     private val player: ChapterAwarePlayer,
     private val session: () -> MediaSession?,
+    /** The timer paused a book; kept for "Find my place". */
+    private val onStopped: (SleepStop) -> Unit,
+    /** The listener was awake after all and playback resumed. */
+    private val onStopUndone: (bookId: Long) -> Unit,
+    /** A timer was started, ended or cancelled. */
+    private val onActiveChanged: () -> Unit,
 ) : SensorEventListener {
 
     private val timer = SleepTimer(SystemClock::elapsedRealtime)
@@ -34,6 +42,8 @@ internal class SleepTimerController(
     private val accelerometer: Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private var listening = false
     private var graceUntil = 0L
+    private val doze = DozeTracker()
+    private var wasActive = false
 
     var settings = SleepSettings()
         set(value) {
@@ -55,6 +65,12 @@ internal class SleepTimerController(
             SleepTimerSession.SET_END_OF_CHAPTER -> timer.startEndOfChapter(player.currentChapterEndMs())
             SleepTimerSession.CANCEL -> timer.cancel()
             SleepTimerSession.EXTEND -> extend()
+            SleepTimerSession.ADD_MINUTES ->
+                resumeIf(timer.addMinutes(args.getInt(SleepTimerSession.ARG_MINUTES).takeIf { it > 0 } ?: SleepTimerSession.STILL_LISTENING_MINUTES))
+        }
+        when (action) {
+            SleepTimerSession.SET_MINUTES, SleepTimerSession.SET_END_OF_CHAPTER -> withPosition(doze::onTimerStarted)
+            SleepTimerSession.CANCEL -> doze.clear()
         }
         if (action != SleepTimerSession.CANCEL) timer.onPlayingChanged(player.isPlaying)
         player.volume = 1f
@@ -66,12 +82,19 @@ internal class SleepTimerController(
         if (timer.isActive) publish()
     }
 
-    /** The user seeked: "end of chapter" follows to the chapter they moved to. */
+    /** Play or pause was pressed. */
+    fun onTouch() = withPosition(doze::onTouch)
+
+    /** The position jumped: "end of chapter" follows to the chapter playback moved to. */
     fun onSeek() = timer.rearmChapter(player.currentChapterEndMs())
+
+    /** The listener (not the app itself) moved from one place to another. */
+    fun onUserSeek(bookId: Long, fromMs: Long, toMs: Long) = doze.onSeek(bookId, fromMs, toMs)
 
     fun onPlaybackEnded() {
         if (!timer.isActive) return
         timer.onPlaybackEnded()
+        doze.clear() // the book ended by itself; there is no place to find
         fired()
     }
 
@@ -80,6 +103,7 @@ internal class SleepTimerController(
         if (!timer.isActive) return
         val decision = timer.tick(player.globalPosition(), player.playbackParameters.speed, settings.fadeOut)
         if (decision.pause) {
+            withPosition { bookId, position -> doze.onTimerFired(bookId, position, System.currentTimeMillis())?.let(onStopped) }
             player.pause()
             decision.seekToGlobalMs?.let(player::seekToGlobal)
             player.volume = 1f
@@ -96,9 +120,25 @@ internal class SleepTimerController(
     }
 
     private fun extend() {
-        val resume = timer.extend()
+        resumeIf(timer.extend())
+    }
+
+    /** [resume]: the timer had just fired and the listener is still awake. */
+    private fun resumeIf(resume: Boolean) {
         player.volume = 1f
-        if (resume) player.play()
+        if (resume) {
+            withPosition { bookId, position ->
+                onStopUndone(bookId)
+                doze.onTimerStarted(bookId, position)
+            }
+            player.play()
+        } else {
+            onTouch()
+        }
+    }
+
+    private fun withPosition(block: (bookId: Long, positionMs: Long) -> Unit) {
+        player.currentBookId()?.let { block(it, player.globalPosition()) }
     }
 
     private fun fired() {
@@ -109,6 +149,10 @@ internal class SleepTimerController(
     private fun changed() {
         publish()
         updateShakeListener()
+        if (timer.isActive != wasActive) {
+            wasActive = timer.isActive
+            onActiveChanged()
+        }
     }
 
     private fun publish() {

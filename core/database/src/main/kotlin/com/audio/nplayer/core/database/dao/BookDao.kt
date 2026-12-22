@@ -5,8 +5,10 @@ import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.audio.nplayer.core.database.entity.BookEntity
+import com.audio.nplayer.core.database.entity.BookFinishEntity
 import kotlinx.coroutines.flow.Flow
 
 data class BookWithPosition(
@@ -86,6 +88,48 @@ interface BookDao {
 
     @Query("UPDATE book SET status = :status WHERE id IN (:ids)")
     suspend fun setStatuses(ids: List<Long>, status: String)
+
+    /** Finished now: one finish row per book that wasn't finished already, then the status. */
+    @Transaction
+    suspend fun markFinished(ids: List<Long>, at: Long) {
+        addFinishes(ids, at)
+        setStatuses(ids, "FINISHED")
+    }
+
+    /** Undoes a mistaken finish: its date goes too. Books that aren't finished keep their history. */
+    @Transaction
+    suspend fun markUnfinished(ids: List<Long>) {
+        deleteLatestFinishes(ids)
+        setStatuses(ids, "IN_PROGRESS")
+    }
+
+    @Query("INSERT INTO book_finish (book_id, finished_at) SELECT id, :at FROM book WHERE id IN (:ids) AND status != 'FINISHED'")
+    suspend fun addFinishes(ids: List<Long>, at: Long)
+
+    @Query(
+        """
+        DELETE FROM book_finish WHERE id IN (
+            SELECT MAX(f.id) FROM book_finish f JOIN book b ON b.id = f.book_id
+            WHERE b.id IN (:ids) AND b.status = 'FINISHED' GROUP BY f.book_id
+        )
+        """,
+    )
+    suspend fun deleteLatestFinishes(ids: List<Long>)
+
+    @Query("SELECT * FROM book_finish WHERE book_id = :bookId ORDER BY finished_at")
+    fun observeFinishes(bookId: Long): Flow<List<BookFinishEntity>>
+
+    @Query("SELECT * FROM book_finish ORDER BY finished_at")
+    suspend fun getAllFinishes(): List<BookFinishEntity>
+
+    @Insert
+    suspend fun insertFinish(finish: BookFinishEntity): Long
+
+    @Query("UPDATE book SET rating = :rating WHERE id = :id")
+    suspend fun setRating(id: Long, rating: Int?)
+
+    @Query("UPDATE book SET review_note = :note WHERE id = :id")
+    suspend fun setReviewNote(id: Long, note: String?)
 
     @Query("DELETE FROM book WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

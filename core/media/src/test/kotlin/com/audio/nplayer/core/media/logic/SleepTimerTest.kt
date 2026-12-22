@@ -111,6 +111,39 @@ class SleepTimerTest {
     }
 
     @Test
+    fun `ten more minutes are added to what is left`() {
+        timer.startMinutes(15)
+        timer.onPlayingChanged(true)
+        advance(14 * 60_000L)
+        assertFalse(timer.addMinutes(10))
+        assertEquals(11 * 60_000L, (timer.state(running = true) as SleepTimerState.Countdown).remainingMs)
+
+        // A paused timer doesn't lose the paused time.
+        timer.onPlayingChanged(false)
+        advance(60_000)
+        timer.addMinutes(10)
+        val state = timer.state(running = false) as SleepTimerState.Countdown
+        assertEquals(21 * 60_000L, state.remainingMs)
+        assertEquals(21 * 60_000L, state.totalMs)
+    }
+
+    @Test
+    fun `ten more minutes replace end of chapter and resume a timer that just fired`() {
+        assertFalse(timer.addMinutes(10))
+        assertFalse(timer.isActive)
+
+        timer.startEndOfChapter(60_000)
+        assertFalse(timer.addMinutes(10))
+        assertEquals(10 * 60_000L, (timer.state(running = true) as SleepTimerState.Countdown).remainingMs)
+
+        advance(10 * 60_000L)
+        assertTrue(timer.tick(0, 1f, fadeEnabled = false).pause)
+        advance(20_000)
+        assertTrue(timer.addMinutes(10))
+        assertTrue(timer.isActive)
+    }
+
+    @Test
     fun `cancel stops the timer and disables shake resume`() {
         timer.startMinutes(5)
         timer.cancel()
