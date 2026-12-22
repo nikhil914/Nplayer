@@ -2,7 +2,9 @@ package com.audio.nplayer.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.audio.nplayer.core.database.repository.LibraryActions
 import com.audio.nplayer.core.database.repository.LibraryRepository
+import com.audio.nplayer.core.database.repository.ListeningHistory
 import com.audio.nplayer.core.datastore.SettingsRepository
 import com.audio.nplayer.core.media.PlayerConnection
 import com.audio.nplayer.core.datastore.SpeedMemory
@@ -13,6 +15,8 @@ import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
+import com.audio.nplayer.core.model.FinishSummary
+import com.audio.nplayer.core.model.HistoryPoint
 import com.audio.nplayer.core.model.NowPlaying
 import com.audio.nplayer.core.model.SeekJump
 import com.audio.nplayer.core.model.SpeedScope
@@ -56,6 +60,12 @@ data class PlayerUiState(
     val speedAllBooks: Boolean = false,
     /** Shown when the book has ended and the library has the next book of its series. */
     val nextInSeries: Book? = null,
+    /** The listener's rating and note, for the finished screen. */
+    val rating: Int? = null,
+    val reviewNote: String? = null,
+    val finish: FinishSummary? = null,
+    /** Earlier places in this book, newest first. */
+    val history: List<HistoryPoint> = emptyList(),
 ) {
     val currentChapter: Chapter? get() = chapters.getOrNull(currentChapterIndex)
 
@@ -77,6 +87,8 @@ class PlayerViewModel @Inject constructor(
     private val repository: LibraryRepository,
     private val settings: SettingsRepository,
     private val transcripts: Transcripts,
+    private val listening: ListeningHistory,
+    private val library: LibraryActions,
 ) : ViewModel() {
 
     private val bookId: Flow<Long?> = connection.nowPlaying.map { it?.bookId }.distinctUntilChanged()
@@ -85,6 +97,13 @@ class PlayerViewModel @Inject constructor(
         .map { now -> now?.bookId?.takeIf { now.isEnded } }
         .distinctUntilChanged()
         .mapLatest { id -> id?.let { runCatching { repository.nextInSeries(it) }.getOrNull() } }
+
+    private val aboutBook: Flow<AboutBook> = bookId.flatMapLatest { id ->
+        if (id == null) return@flatMapLatest flowOf(AboutBook())
+        combine(repository.observeBook(id), listening.finish(id), listening.positions(id), nextInSeries) { book, finish, positions, next ->
+            AboutBook(book?.rating, book?.reviewNote, finish, positions, next)
+        }
+    }
 
     private val extras: Flow<PlayerExtras> = combine(
         connection.sleepTimer,
@@ -101,8 +120,8 @@ class PlayerViewModel @Inject constructor(
         bookId.flatMapLatest { id -> id?.let(repository::observeChapters) ?: flowOf(emptyList()) },
         bookId.flatMapLatest { id -> id?.let(repository::observeBookmarks) ?: flowOf(emptyList()) },
         extras,
-        nextInSeries,
-    ) { now, chapters, bookmarks, x, next ->
+        aboutBook,
+    ) { now, chapters, bookmarks, x, about ->
         PlayerUiState(
             nowPlaying = now,
             chapters = chapters,
@@ -120,9 +139,21 @@ class PlayerViewModel @Inject constructor(
             defaultSpeed = x.playback.defaultSpeed,
             lastCustomSpeed = x.speedMemory.lastCustomSpeed,
             speedAllBooks = x.speedMemory.allBooks,
-            nextInSeries = next,
+            nextInSeries = about.next,
+            rating = about.rating,
+            reviewNote = about.note,
+            finish = about.finish,
+            history = about.positions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlayerUiState())
+
+    private data class AboutBook(
+        val rating: Int? = null,
+        val note: String? = null,
+        val finish: FinishSummary? = null,
+        val positions: List<HistoryPoint> = emptyList(),
+        val next: Book? = null,
+    )
 
     private data class PlayerExtras(
         val sleepTimer: SleepTimerState,
@@ -207,6 +238,18 @@ class PlayerViewModel @Inject constructor(
     fun setSleepTimerEndOfChapter() = connection.setSleepTimerEndOfChapter()
     fun cancelSleepTimer() = connection.cancelSleepTimer()
     fun extendSleepTimer() = connection.extendSleepTimer()
+
+    fun addSleepMinutes() = connection.addSleepMinutes()
+
+    fun setRating(rating: Int?) {
+        val id = uiState.value.nowPlaying?.bookId ?: return
+        viewModelScope.launch { library.setRating(id, rating) }
+    }
+
+    fun setReviewNote(note: String) {
+        val id = uiState.value.nowPlaying?.bookId ?: return
+        viewModelScope.launch { library.setReviewNote(id, note) }
+    }
 
     fun setSkipSilence(enabled: Boolean) {
         viewModelScope.launch { settings.setSkipSilence(enabled) }

@@ -171,7 +171,10 @@ fun PlayerHost(
                 onEndOfChapter = viewModel::setSleepTimerEndOfChapter,
                 onCancel = viewModel::cancelSleepTimer,
                 onExtend = viewModel::extendSleepTimer,
+                onAddMinutes = viewModel::addSleepMinutes,
             ),
+            onRate = viewModel::setRating,
+            onReviewNote = viewModel::setReviewNote,
         )
     }
 

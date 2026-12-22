@@ -24,14 +24,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +43,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,7 +79,9 @@ import androidx.compose.ui.unit.sp
 import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.component.CoverBackdrop
 import com.audio.nplayer.core.designsystem.component.PillButton
+import com.audio.nplayer.core.designsystem.component.RatingStars
 import com.audio.nplayer.core.designsystem.component.formatClock
+import com.audio.nplayer.core.designsystem.component.formatDuration
 import com.audio.nplayer.core.designsystem.component.rememberCoverColors
 import com.audio.nplayer.core.designsystem.icon.ChapterIconImage
 import com.audio.nplayer.core.designsystem.icon.ChapterIcons
@@ -87,9 +94,16 @@ import com.audio.nplayer.core.media.logic.Speed
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.PlaybackProblem
+import com.audio.nplayer.core.model.SleepStop
 import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -123,9 +137,12 @@ internal class NowPlayingActions(
     val onShowText: (Boolean) -> Unit = {},
     val onTextRetry: () -> Unit = {},
     val onTextDownload: (String) -> Unit = {},
+    /** Finished screen: 1–5, null clears the rating; an empty note removes it. */
+    val onRate: (Int?) -> Unit = {},
+    val onReviewNote: (String) -> Unit = {},
 )
 
-private enum class PlayerSheet { None, Chapters, Bookmarks, Sleep, Sound, Note }
+private enum class PlayerSheet { None, Chapters, Bookmarks, Sleep, Sound, Note, ReviewNote, History }
 
 /** Below this cover size the cover becomes a 96 dp thumbnail beside the titles. */
 private val COMPACT_BELOW = 120.dp
@@ -172,6 +189,25 @@ internal fun NowPlayingScreen(
     val largeFont = density.fontScale >= 1.5f
     val hasChapters = state.chapters.size > 1
     val compact = !transcript.visible && with(density) { coverZonePx.toDp() } < COMPACT_BELOW
+
+    val promptMs = rememberPromptRemaining(state.sleepTimer)
+    // Tight layouts have no free cover to put the prompt on, so it takes the titles' place for that minute.
+    // Decided once when it appears: swapping them changes the cover zone and would flip the choice back.
+    val promptReplacesTitles = remember(promptMs != null) { compact || largeFont }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun shareFinish(card: FinishCard) {
+        scope.launch {
+            try {
+                FinishShare.share(context, card, resources.getString(R.string.finish_share))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                pill.show(resources.getString(R.string.finish_share_failed), durationMs = StagePillState.NOTICE_MS)
+            }
+        }
+    }
 
     LaunchedEffect(bookmarkFilled) { if (bookmarkFilled) { delay(1_200); bookmarkFilled = false } }
 
@@ -254,6 +290,7 @@ internal fun NowPlayingScreen(
                         onShowText = actions.onShowText,
                         onCarMode = { showCarMode = true },
                         onOpenBook = actions.onOpenBook,
+                        onHistory = { sheet = PlayerSheet.History },
                     )
                     // Cover zone: whatever height is left. The cover sits at its bottom, so spare
                     // height on tall phones becomes space at the top, never between controls.
@@ -273,7 +310,7 @@ internal fun NowPlayingScreen(
                                 onDownloadLanguage = actions.onTextDownload,
                                 onRetry = actions.onTextRetry,
                             )
-                            now?.isEnded == true -> FinishedBlock(state, stage, actions)
+                            now?.isEnded == true -> FinishedBlock(state, stage, actions, onNote = { sheet = PlayerSheet.ReviewNote }, onShare = ::shareFinish)
                             else -> {
                                 val side = minOf(maxWidth * COVER_WIDTH_FRACTION, maxHeight, COVER_MAX)
                                 if (side >= COMPACT_BELOW) {
@@ -281,20 +318,27 @@ internal fun NowPlayingScreen(
                                 }
                             }
                         }
+                        if (promptMs != null && !promptReplacesTitles) {
+                            StillListeningPrompt(promptMs, stage, actions.sleep.onAddMinutes, Modifier.padding(bottom = 8.dp))
+                        }
                     }
                     Spacer(Modifier.height(if (largeFont) 8.dp else 16.dp))
-                    TitleBlock(
-                        state = state,
-                        stage = stage,
-                        largeFont = largeFont,
-                        onOpenBook = now?.bookId?.let { id -> { actions.onOpenBook(id) } },
-                        leading = if (compact && now?.isEnded != true) {
-                            { SwipeableCover(state, actions, coverModifier.size(COMPACT_COVER)) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
+                    if (promptMs != null && promptReplacesTitles) {
+                        StillListeningPrompt(promptMs, stage, actions.sleep.onAddMinutes, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp))
+                    } else {
+                        TitleBlock(
+                            state = state,
+                            stage = stage,
+                            largeFont = largeFont,
+                            onOpenBook = now?.bookId?.let { id -> { actions.onOpenBook(id) } },
+                            leading = if (compact && now?.isEnded != true) {
+                                { SwipeableCover(state, actions, coverModifier.size(COMPACT_COVER)) }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    }
                     Spacer(Modifier.height(if (largeFont) 8.dp else 16.dp))
                     // Media transport, seek bar and book strip are never mirrored (Material bidi rules).
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -420,6 +464,20 @@ internal fun NowPlayingScreen(
             )
             PlayerSheet.Sleep -> SleepTimerSheet(state.sleepTimer, state.sleepDefaultMinutes, actions.sleep, onDismiss = { sheet = PlayerSheet.None })
             PlayerSheet.Sound -> SoundSheet(state, actions.sound, onDismiss = { sheet = PlayerSheet.None })
+            PlayerSheet.History -> {
+                // The place playing now isn't worth a row; fixed when the sheet opens.
+                val points = remember(state.history) {
+                    val here = latest.nowPlaying?.globalPositionMs ?: 0
+                    state.history.filter { abs(it.positionMs - here) >= SleepStop.SAME_SPOT_MS }
+                }
+                PositionHistorySheet(points, state.chapters, onDismiss = { sheet = PlayerSheet.None }, onSeek = { actions.onSeek(it); sheet = PlayerSheet.None })
+            }
+            PlayerSheet.ReviewNote -> BookmarkNoteSheet(
+                hint = stringResource(R.string.finish_note_hint, now?.bookTitle.orEmpty()),
+                initialNote = state.reviewNote,
+                onDismiss = { sheet = PlayerSheet.None },
+                onSave = { actions.onReviewNote(it); sheet = PlayerSheet.None },
+            )
             PlayerSheet.Note -> {
                 val target = state.bookmarks.firstOrNull { it.id == noteTarget }
                 val positionMs = target?.globalPositionMs ?: now?.globalPositionMs ?: 0
@@ -498,6 +556,7 @@ private fun TopBar(
     onShowText: (Boolean) -> Unit,
     onCarMode: () -> Unit,
     onOpenBook: (Long) -> Unit,
+    onHistory: () -> Unit,
 ) {
     val context = LocalContext.current
     val now = state.nowPlaying
@@ -523,6 +582,7 @@ private fun TopBar(
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = ChapterTheme.shapes.menu, containerColor = ChapterTheme.colors.sheet) {
                     CheckItem(stringResource(R.string.player_show_text), textVisible) { menu = false; onShowText(!textVisible) }
                     CheckItem(stringResource(R.string.player_repeat_chapter), repeat) { menu = false; onRepeatChapter(!repeat) }
+                    MenuItem(stringResource(R.string.player_position_history)) { menu = false; onHistory() }
                     MenuItem(stringResource(R.string.player_car_mode)) { menu = false; onCarMode() }
                     now?.bookId?.let { id -> MenuItem(stringResource(R.string.player_go_to_book)) { menu = false; onOpenBook(id) } }
                     if (now != null) {
@@ -672,15 +732,38 @@ private fun ProblemBlock(problem: PlaybackProblem, stage: StageColors, onRetry: 
     }
 }
 
-/** Finished: the cover zone shows "You finished this book", Start again and the next book. */
+/**
+ * Finished: the cover zone shows what the book took, a rating, a note, Share, the next book and
+ * Start again. Scrolls where they don't all fit.
+ */
 @Composable
-private fun FinishedBlock(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions) {
+private fun FinishedBlock(state: PlayerUiState, stage: StageColors, actions: NowPlayingActions, onNote: () -> Unit, onShare: (FinishCard) -> Unit) {
+    val now = state.nowPlaying ?: return
+    val finish = state.finish
+    val spent = finish?.takeIf { it.listenedMs >= 60_000 }
+        ?.let { pluralStringResource(R.plurals.finish_time_spent, it.days, it.days, formatDuration(it.listenedMs)) }
+    val card = FinishCard(
+        title = now.bookTitle,
+        author = now.author,
+        coverUri = now.coverUri,
+        rating = state.rating,
+        lines = listOfNotNull(finish?.let { stringResource(R.string.finish_date, formatDate(it.finishedAt)) }, spent),
+        appName = stringResource(R.string.finish_card_app),
+        background = stage.bottom.toArgb(),
+    )
     Column(
-        Modifier.fillMaxHeight(),
+        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.player_finished), style = ChapterTheme.typography.displayTitle, color = stage.content, textAlign = TextAlign.Center)
+        spent?.let { Text(it, style = ChapterTheme.typography.body, color = stage.muted, textAlign = TextAlign.Center) }
+        RatingStars(state.rating, actions.onRate, color = stage.accent, emptyColor = stage.muted)
+        state.reviewNote?.let { Text(it, style = ChapterTheme.typography.body, color = stage.content, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StageTextButton(stringResource(if (state.reviewNote == null) R.string.pill_add_note else R.string.finish_edit_note), stage, onNote)
+            StageTextButton(stringResource(R.string.finish_share), stage) { onShare(card) }
+        }
         PillButton(stringResource(R.string.player_start_again), actions.onRestart)
         state.nextInSeries?.let { next ->
             Text(
@@ -694,6 +777,16 @@ private fun FinishedBlock(state: PlayerUiState, stage: StageColors, actions: Now
         }
     }
 }
+
+@Composable
+private fun StageTextButton(label: String, stage: StageColors, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(label, style = ChapterTheme.typography.labelLarge, color = stage.content)
+    }
+}
+
+private fun formatDate(epochMs: Long): String =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()))
 
 /** Speed · Sleep · Bookmark · Chapters · Sound (Appendix 2 §3). */
 @Composable

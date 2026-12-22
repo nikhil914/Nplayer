@@ -30,4 +30,10 @@
     <string name="cd_pause_book">Pause %1$s</string>
     <string name="cd_replay_book">Start %1$s again</string>
     <string name="see_all">See all</string>
+
+    <!-- Rating -->
+    <plurals name="rating_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
 </resources>

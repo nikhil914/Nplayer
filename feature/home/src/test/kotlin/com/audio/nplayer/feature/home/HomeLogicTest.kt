@@ -6,6 +6,7 @@ import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.NowPlaying
+import com.audio.nplayer.core.model.SleepStop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,6 +129,16 @@ class HomeLogicTest {
         val marks = (1..5L).map { Bookmark(it, bookId = if (it == 5L) 99 else 1, fileId = 1, positionMs = it, globalPositionMs = it, title = null, note = null, createdAt = it) }
         val content = HomeLogic.build(books, null, marks, now)
         assertEquals(listOf(4L, 3L, 2L), content.recentBookmarks.map { it.bookmark.id })
+    }
+
+    @Test
+    fun `dozed-off card offers the newest stop of a book that is still being read`() {
+        val books = listOf(item(1, BookStatus.IN_PROGRESS), item(2, BookStatus.FINISHED), item(3, BookStatus.IN_PROGRESS))
+        fun stop(book: Long, hoursAgo: Long, touched: Long = 0) = SleepStop(book, 0, touched, HOUR, now - hoursAgo * HOUR)
+        assertEquals(1L, HomeLogic.dozedOff(listOf(stop(1, 8), stop(2, 2), stop(3, 30)), books, now)?.stop?.bookId)
+        assertNull("just stopped", HomeLogic.dozedOff(listOf(stop(1, 0)), books, now))
+        assertNull("days ago", HomeLogic.dozedOff(listOf(stop(1, 24 * 4)), books, now))
+        assertNull("nothing to go back to", HomeLogic.dozedOff(listOf(SleepStop(1, HOUR, HOUR, HOUR, now - HOUR)), books, now))
     }
 
     @Test

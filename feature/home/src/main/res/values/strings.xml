@@ -59,4 +59,11 @@
 
     <string name="home_edit_title">Edit Home</string>
     <string name="home_edit_note">Choose which sections show below the book you\'re listening to.</string>
+
+    <!-- After the sleep timer stopped a book -->
+    <string name="home_dozed_title">Fell asleep?</string>
+    <string name="home_dozed_body">The sleep timer stopped %1$s at %2$s. Play from:</string>
+    <string name="home_dozed_last_touch">Last touch · %1$s</string>
+    <string name="home_dozed_timer_start">Timer start · %1$s</string>
+    <string name="home_dozed_dismiss">Dismiss</string>
 </resources>

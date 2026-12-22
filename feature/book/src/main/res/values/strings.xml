@@ -71,4 +71,14 @@
     <string name="book_lookup_applying">Saving cover and details…</string>
     <string name="book_lookup_applied">Cover and details updated</string>
     <string name="book_lookup_close">Close</string>
+
+    <!-- Finished books -->
+    <string name="book_finished_on">Finished %1$s</string>
+    <plurals name="book_times_finished">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="book_add_note">Add note</string>
+    <string name="book_edit_note">Edit note</string>
+    <string name="book_note_label">Your note</string>
 </resources>

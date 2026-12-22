@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.audio.nplayer.core.designsystem.component.ChoiceDialog
 import com.audio.nplayer.core.designsystem.component.ConfirmDialog
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -44,6 +46,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -59,7 +62,9 @@ import com.audio.nplayer.core.designsystem.component.BookCover
 import com.audio.nplayer.core.designsystem.component.ChapterListRow
 import com.audio.nplayer.core.designsystem.component.EmptyState
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
+import com.audio.nplayer.core.designsystem.component.NoteDialog
 import com.audio.nplayer.core.designsystem.component.PillButton
+import com.audio.nplayer.core.designsystem.component.RatingStars
 import com.audio.nplayer.core.designsystem.component.SectionHeader
 import com.audio.nplayer.core.designsystem.component.formatClock
 import com.audio.nplayer.core.designsystem.component.formatDuration
@@ -69,6 +74,11 @@ import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
+import com.audio.nplayer.core.model.FinishSummary
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** Navigation out of Book detail. [onBack] is null in the large-screen pane (no up button there). */
 class BookDetailNavigation(
@@ -116,6 +126,8 @@ fun BookDetailRoute(bookId: Long, navigation: BookDetailNavigation, modifier: Mo
             onHide = { dialog = BookDialog.HIDE },
             onSuggestChapters = { dialog = BookDialog.SUGGEST_CHAPTERS },
             onFindDetails = viewModel::findDetails,
+            onRate = viewModel::setRating,
+            onReviewNote = viewModel::setReviewNote,
         ),
     )
     val lookup by viewModel.lookupState.collectAsStateWithLifecycle()
@@ -190,6 +202,8 @@ internal class BookDetailCallbacks(
     val onHide: () -> Unit = {},
     val onSuggestChapters: () -> Unit = {},
     val onFindDetails: () -> Unit = {},
+    val onRate: (Int?) -> Unit = {},
+    val onReviewNote: (String) -> Unit = {},
 )
 
 /** Cover, metadata, Play/Resume, description, chapter list and bookmarks. */
@@ -220,6 +234,9 @@ internal fun BookDetailScreen(
                 BookDetailUiState.NotFound -> item { EmptyState(ChapterIcons.MenuBook, stringResource(R.string.book_not_found)) }
                 is BookDetailUiState.Ready -> {
                     item(key = "header") { BookHeader(state, callbacks.onPlay) }
+                    if (state.book.status == BookStatus.FINISHED) {
+                        item(key = "finished") { FinishedCard(state.book, state.finish, callbacks) }
+                    }
                     item(key = "about") { AboutBook(state.book) }
                     if (state.chapters.isNotEmpty()) {
                         item(key = "chapters-header") { SectionHeader(stringResource(R.string.book_section_chapters), Modifier.padding(start = 16.dp)) }
@@ -263,6 +280,37 @@ private fun BookActions(book: Book, callbacks: BookDetailCallbacks) {
 
 /** Chapter suggestions are offered for books of at least 20 minutes. */
 private const val SUGGEST_MIN_BOOK_MS = 20 * 60_000L
+
+/** Finished books: when, the listener's rating and their note. */
+@Composable
+private fun FinishedCard(book: Book, finish: FinishSummary?, callbacks: BookDetailCallbacks) {
+    val colors = ChapterTheme.colors
+    var editing by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        finish?.let {
+            val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(it.finishedAt).atZone(ZoneId.systemDefault()))
+            val times = if (it.timesFinished > 1) " · " + pluralStringResource(R.plurals.book_times_finished, it.timesFinished, it.timesFinished) else ""
+            Text(stringResource(R.string.book_finished_on, date) + times, style = ChapterTheme.typography.listSubtitle, color = colors.onSurfaceMuted, textAlign = TextAlign.Center)
+        }
+        RatingStars(book.rating, callbacks.onRate)
+        book.reviewNote?.let { Text(it, style = ChapterTheme.typography.body, color = colors.onSurface, textAlign = TextAlign.Center) }
+        TextButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(if (book.reviewNote == null) R.string.book_add_note else R.string.book_edit_note), color = colors.accentText, style = ChapterTheme.typography.label)
+        }
+    }
+    if (editing) {
+        NoteDialog(
+            title = stringResource(if (book.reviewNote == null) R.string.book_add_note else R.string.book_edit_note),
+            label = stringResource(R.string.book_note_label),
+            initial = book.reviewNote.orEmpty(),
+            onSave = { callbacks.onReviewNote(it); editing = false },
+            onDismiss = { editing = false },
+        )
+    }
+}
 
 /** Series, genre, year and the (expandable) description. */
 @Composable

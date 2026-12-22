@@ -13,9 +13,13 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
+import com.audio.nplayer.core.model.FinishSummary
+import com.audio.nplayer.core.model.HistoryPoint
 import com.audio.nplayer.core.model.SleepTimerState
 import com.audio.nplayer.core.model.SpeedScope
 import org.junit.Assert.assertEquals
@@ -49,7 +53,11 @@ class NowPlayingControlsTest {
             onEndOfChapter = { calls += "sleep:chapter" },
             onCancel = { calls += "sleep:off" },
             onExtend = { calls += "sleep:extend" },
+            onAddMinutes = { calls += "sleep:add" },
         ),
+        onRate = { calls += "rate:$it" },
+        onSeek = { calls += "seek:$it" },
+        onRestart = { calls += "restart" },
     )
 
     private fun show(dark: Boolean = false, state: PlayerUiState = PreviewPlayerState, fontScale: Float? = null) = rule.setContent {
@@ -173,6 +181,45 @@ class NowPlayingControlsTest {
         rule.onNodeWithContentDescription("Sleep timer").assert(hasActions)
         rule.onNodeWithContentDescription("Add bookmark. Long press to add with a note.").assert(hasActions)
         rule.onNodeWithContentDescription("Chapters and bookmarks").assert(hasActions)
+    }
+
+    private val lastMinute = SleepTimerState.Countdown(totalMs = 900_000, remainingMs = 42_000, atElapsedMs = 0, running = true)
+
+    @Test
+    fun lastMinuteOfTheSleepTimerOffersTenMore() {
+        show(state = PreviewPlayerState.copy(sleepTimer = lastMinute.copy(atElapsedMs = android.os.SystemClock.elapsedRealtime())))
+        rule.onNodeWithContentDescription("Add 10 minutes").performClick()
+        assertEquals(listOf("sleep:add"), calls)
+    }
+
+    @Test
+    fun tenMoreMinutesFitsAtDoubleFont() {
+        show(state = PreviewPlayerState.copy(sleepTimer = lastMinute.copy(atElapsedMs = android.os.SystemClock.elapsedRealtime())), fontScale = 2f)
+        rule.onNodeWithContentDescription("Add 10 minutes").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Pause").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Sound", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun positionHistoryGoesBackToAPlace() {
+        show(state = PreviewPlayerState.copy(history = listOf(HistoryPoint(HistoryPoint.Kind.STOPPED, 600_000, 0), HistoryPoint(HistoryPoint.Kind.JUMPED_FROM, 3_600_000, 0))))
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Position history").performClick()
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText("10:00", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("10:00 · Departure").performClick() // the place playing now (1:00:00) isn't listed
+        assertEquals(listOf("seek:600000"), calls)
+    }
+
+    @Test
+    fun finishedBookShowsTimeRatingAndStartAgain() {
+        val ended = PreviewPlayerState.nowPlaying!!.copy(isEnded = true, isPlaying = false)
+        show(state = PreviewPlayerState.copy(nowPlaying = ended, rating = 4, finish = FinishSummary(0, 11 * 3_600_000L, days = 9, timesFinished = 1)))
+        rule.onNodeWithText("over 9 days", substring = true).assertExists()
+        rule.onNodeWithContentDescription("5 stars").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("4 stars").performScrollTo().performClick() // the current rating: clears it
+        rule.onNodeWithText("Share").assertExists()
+        rule.onNodeWithText("Start again").performScrollTo().performClick()
+        assertEquals(listOf("rate:5", "rate:null", "restart"), calls)
     }
 
     /** Exit check for Phase 2: nothing off-screen at 200 % font (CI emulator is 320 × 640 dp). */

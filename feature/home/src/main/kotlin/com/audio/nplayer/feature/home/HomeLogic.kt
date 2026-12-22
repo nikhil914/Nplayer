@@ -4,6 +4,7 @@ import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.BookListItem
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.NowPlaying
+import com.audio.nplayer.core.model.SleepStop
 
 /** Sections below the hero card, in default order (Edit Home switches them off). */
 enum class HomeSection { ALSO_IN_PROGRESS, NEXT_IN_SERIES, RECENTLY_ADDED, RECENT_BOOKMARKS }
@@ -40,6 +41,9 @@ data class HomeContent(
     val inProgressCount: Int = 0,
 )
 
+/** "Fell asleep?": the sleep timer stopped [title] and there are earlier places worth offering. */
+data class DozedOff(val stop: SleepStop, val title: String)
+
 object HomeLogic {
     const val MAX_IN_PROGRESS = 12
     const val MAX_SERIES = 8
@@ -72,6 +76,13 @@ object HomeLogic {
             inProgressCount = inProgress.size,
         )
     }
+
+    /** The newest sleep-timer stop still worth offering, unless its book is finished or gone. */
+    fun dozedOff(stops: List<SleepStop>, books: List<BookListItem>, nowMs: Long): DozedOff? =
+        stops.filter { it.isOfferedAt(nowMs) }.sortedByDescending { it.stoppedAt }.firstNotNullOfOrNull { stop ->
+            books.firstOrNull { it.book.id == stop.bookId && !it.book.isMissing && it.book.status != BookStatus.FINISHED }
+                ?.let { DozedOff(stop, it.book.title) }
+        }
 
     /** Loaded book; else the last played unfinished one; else the newest unstarted one. */
     private fun hero(all: List<BookListItem>, present: List<BookListItem>, inProgress: List<BookListItem>, now: NowPlaying?): Hero? {

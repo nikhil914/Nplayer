@@ -85,6 +85,8 @@ object ChapterIcons {
     val Sort = ChapterIcon(R.drawable.ic_sort)
     val Speed = ChapterIcon(R.drawable.ic_speed)
     val Stacks = ChapterIcon(R.drawable.ic_stacks)
+    val Star = ChapterIcon(R.drawable.ic_star)
+    val StarFilled = ChapterIcon(R.drawable.ic_star_filled)
     val Stats = ChapterIcon(R.drawable.ic_bar_chart)
     val Storage = ChapterIcon(R.drawable.ic_storage)
     val Timer = ChapterIcon(R.drawable.ic_timer)

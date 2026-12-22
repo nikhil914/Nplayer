@@ -11,4 +11,5 @@ dependencies {
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.transcript)
+    implementation(libs.androidx.core.ktx)
 }

@@ -64,6 +64,7 @@ data class HomeUiState(
     val heroChapterNumber: Int = 0,
     val weekMs: Long = 0,
     val notice: HomeNotice? = null,
+    val dozedOff: DozedOff? = null,
     val sleep: HomeSleep = HomeSleep(),
     val hiddenSections: Set<HomeSection> = emptySet(),
     val greeting: Greeting = Greeting.MORNING,
@@ -77,7 +78,7 @@ enum class Greeting { MORNING, AFTERNOON, EVENING }
 class HomeViewModel @Inject constructor(
     private val repository: LibraryRepository,
     private val actions: LibraryActions,
-    history: ListeningHistory,
+    private val history: ListeningHistory,
     private val player: PlayerConnection,
     private val settings: SettingsRepository,
     private val scanner: LibraryScanner,
@@ -97,7 +98,7 @@ class HomeViewModel @Inject constructor(
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repository.observeChapters(id) }
 
     private val weekMs: Flow<Long> = history.sessions.map { sessions ->
-        ListeningStatsCalculator.compute(sessions, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).last7DaysMs
+        ListeningStatsCalculator.compute(sessions, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).weekMs
     }
 
     private val notice: Flow<HomeNotice?> = combine(scanner.state, remote.serverList) { scan, servers ->
@@ -127,8 +128,14 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val extras = combine(weekMs, notice, sleep, settings.homeHiddenSections, settings.playbackSettings) { week, n, s, hidden, playback ->
-        Extras(week, n, s, hidden.mapNotNull { name -> HomeSection.entries.firstOrNull { it.name == name } }.toSet(), playback.defaultSpeed)
+    private val dozedOff: Flow<DozedOff?> = combine(history.sleepStops, repository.books, ticks) { stops, books, _ ->
+        HomeLogic.dozedOff(stops, books, System.currentTimeMillis())
+    }.distinctUntilChanged()
+
+    private val cards: Flow<Pair<HomeNotice?, DozedOff?>> = combine(notice, dozedOff, ::Pair)
+
+    private val extras = combine(weekMs, cards, sleep, settings.homeHiddenSections, settings.playbackSettings) { week, (n, dozed), s, hidden, playback ->
+        Extras(week, n, dozed, s, hidden.mapNotNull { name -> HomeSection.entries.firstOrNull { it.name == name } }.toSet(), playback.defaultSpeed)
     }
 
     val uiState: StateFlow<HomeUiState> = combine(content, heroChapters, player.nowPlaying, extras) { c, chapters, now, x ->
@@ -140,6 +147,7 @@ class HomeViewModel @Inject constructor(
             heroChapterNumber = now?.takeIf { it.bookId == c.hero?.item?.book?.id && it.chapterCount > 1 }?.let { it.chapterIndex + 1 } ?: 0,
             weekMs = x.weekMs,
             notice = x.notice,
+            dozedOff = x.dozedOff,
             sleep = x.sleep,
             hiddenSections = x.hidden,
             greeting = greetingFor(LocalTime.now().hour),
@@ -171,6 +179,18 @@ class HomeViewModel @Inject constructor(
     fun play(bookId: Long) = player.playBook(bookId)
 
     fun playBookmark(entry: BookmarkEntry) = player.playBook(entry.bookmark.bookId, entry.bookmark.globalPositionMs)
+
+    /** Back to a place from before the listener fell asleep. */
+    fun playFromSleepStop(positionMs: Long) {
+        val bookId = uiState.value.dozedOff?.stop?.bookId ?: return
+        player.playBook(bookId, positionMs)
+        dismissSleepStop()
+    }
+
+    fun dismissSleepStop() {
+        val bookId = uiState.value.dozedOff?.stop?.bookId ?: return
+        viewModelScope.launch { history.clearSleepStop(bookId) }
+    }
 
     /** "See all" on Also in progress: Library › Books opens filtered to In progress. */
     fun filterLibraryInProgress() {
@@ -206,7 +226,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { rootsManager.enableDeviceStorage() }
     }
 
-    private data class Extras(val weekMs: Long, val notice: HomeNotice?, val sleep: HomeSleep, val hidden: Set<HomeSection>, val defaultSpeed: Float)
+    private data class Extras(val weekMs: Long, val notice: HomeNotice?, val dozedOff: DozedOff?, val sleep: HomeSleep, val hidden: Set<HomeSection>, val defaultSpeed: Float)
 
     companion object {
         fun greetingFor(hour: Int): Greeting = when (hour) {

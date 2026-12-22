@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -79,6 +80,7 @@ import com.audio.nplayer.core.designsystem.icon.ChapterIcons
 import com.audio.nplayer.core.designsystem.theme.ChapterTheme
 import com.audio.nplayer.core.model.BookListItem
 import com.audio.nplayer.core.model.BookStatus
+import com.audio.nplayer.core.model.SleepStop
 import com.audio.nplayer.core.designsystem.R as DesignR
 
 /** Navigation out of Home. */
@@ -118,6 +120,8 @@ internal fun HomeRoute(navigation: HomeNavigation, viewModel: HomeViewModel = hi
             onSectionVisible = viewModel::setSectionVisible,
             onRescan = viewModel::rescan,
             onRetryNotice = viewModel::retryNotice,
+            onPlayFromSleepStop = viewModel::playFromSleepStop,
+            onDismissSleepStop = viewModel::dismissSleepStop,
             onAddFolder = { pickFolder.launch(null) },
             onScanDevice = { requestStorage.launch(viewModel.deviceStoragePermission) },
         ),
@@ -134,6 +138,8 @@ internal class HomeActions(
     val onSectionVisible: (HomeSection, Boolean) -> Unit = { _, _ -> },
     val onRescan: () -> Unit = {},
     val onRetryNotice: () -> Unit = {},
+    val onPlayFromSleepStop: (Long) -> Unit = {},
+    val onDismissSleepStop: () -> Unit = {},
     val onAddFolder: () -> Unit = {},
     val onScanDevice: () -> Unit = {},
 )
@@ -190,6 +196,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeContent(
     }
     item("subtitle") { Subtitle(content.inProgressCount, state.weekMs) }
     state.notice?.let { notice -> item("notice") { NoticeCard(notice, actions.onRetryNotice) } }
+    state.dozedOff?.let { dozed -> item("dozed") { DozedOffCard(dozed, actions) } }
     val hero = content.hero
     when {
         hero != null -> item(HERO_KEY) { HeroCard(hero, state, navigation, actions) }
@@ -464,6 +471,55 @@ private fun NoticeCard(notice: HomeNotice, onRetry: () -> Unit) {
     }
 }
 
+/** "Fell asleep?" with one or two earlier places to go back to. */
+@Composable
+private fun DozedOffCard(dozed: DozedOff, actions: HomeActions) {
+    val colors = ChapterTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ChapterTheme.spacing.gutter, vertical = 4.dp)
+            .clip(ChapterTheme.shapes.cardGroup)
+            .background(colors.secondaryContainer)
+            .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)
+            .testTag(DOZED_TAG),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChapterIconImage(ChapterIcons.Bedtime, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.home_dozed_title), style = ChapterTheme.typography.listTitle, color = colors.onSecondaryContainer, modifier = Modifier.weight(1f))
+            IconButton(onClick = actions.onDismissSleepStop) {
+                ChapterIconImage(ChapterIcons.Close, contentDescription = stringResource(R.string.home_dozed_dismiss), tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            }
+        }
+        Text(
+            stringResource(R.string.home_dozed_body, dozed.title, formatClock(dozed.stop.stoppedMs)),
+            style = ChapterTheme.typography.listSubtitle,
+            color = colors.onSecondaryContainer,
+            modifier = Modifier.padding(end = 12.dp, bottom = 4.dp),
+        )
+        dozed.stop.offers.forEach { offer ->
+            val label = when (offer.place) {
+                SleepStop.Place.LAST_TOUCH -> R.string.home_dozed_last_touch
+                SleepStop.Place.TIMER_START -> R.string.home_dozed_timer_start
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp)
+                    .clip(ChapterTheme.shapes.pill)
+                    .clickable { actions.onPlayFromSleepStop(offer.positionMs) }
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChapterIconImage(ChapterIcons.Play, contentDescription = null, tint = colors.onSecondaryContainer, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(label, formatClock(offer.positionMs)), style = ChapterTheme.typography.label, color = colors.onSecondaryContainer)
+            }
+        }
+    }
+}
+
 // ---------------- Sections ----------------
 
 @Composable
@@ -648,6 +704,7 @@ private val CoverSize = 104.dp
 private const val HERO_KEY = "hero"
 const val HOME_LIST_TAG = "home_list"
 const val HERO_TAG = "home_hero"
+const val DOZED_TAG = "home_dozed"
 const val HERO_ACTION_TAG = "home_hero_action"
 const val HERO_SLEEP_TAG = "home_hero_sleep"
 

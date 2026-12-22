@@ -167,4 +167,33 @@
     <string name="cd_timeline_bookmark">Bookmark at %1$s, %2$s</string>
     <string name="cd_chapter_played">played</string>
     <string name="note_hint">Note (optional)</string>
+
+    <!-- Still listening? (last minute of the sleep timer) -->
+    <string name="still_listening">Still listening? %1$s</string>
+    <string name="still_listening_add">+%1$d min</string>
+    <string name="cd_still_listening">Still listening? The sleep timer stops playback in less than a minute.</string>
+    <plurals name="cd_add_minutes">
+        <item quantity="one">Add %1$d minute</item>
+        <item quantity="other">Add %1$d minutes</item>
+    </plurals>
+
+    <!-- Position history -->
+    <string name="player_position_history">Position history</string>
+    <string name="history_empty">Places you stopped at or jumped from will show up here.</string>
+    <string name="history_stopped">Stopped listening</string>
+    <string name="history_jumped">Jumped from here</string>
+    <string name="history_sleep_stopped">Sleep timer stopped</string>
+    <string name="history_last_touch">Last touch before sleep</string>
+
+    <!-- Finished book -->
+    <plurals name="finish_time_spent">
+        <item quantity="one">%2$s in %1$d day</item>
+        <item quantity="other">%2$s over %1$d days</item>
+    </plurals>
+    <string name="finish_date">Finished %1$s</string>
+    <string name="finish_edit_note">Edit note</string>
+    <string name="finish_note_hint">Your note about %1$s</string>
+    <string name="finish_share">Share</string>
+    <string name="finish_share_failed">Couldn\'t create the picture</string>
+    <string name="finish_card_app">Listened with Chapter</string>
 </resources>

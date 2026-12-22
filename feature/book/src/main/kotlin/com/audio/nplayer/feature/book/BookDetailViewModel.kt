@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.audio.nplayer.core.database.repository.LibraryActions
 import com.audio.nplayer.core.database.repository.LibraryRepository
+import com.audio.nplayer.core.database.repository.ListeningHistory
 import com.audio.nplayer.core.media.PlayerConnection
 import com.audio.nplayer.core.model.Book
 import com.audio.nplayer.core.model.BookStatus
 import com.audio.nplayer.core.model.Bookmark
 import com.audio.nplayer.core.model.Chapter
 import com.audio.nplayer.core.model.CollectionSummary
+import com.audio.nplayer.core.model.FinishSummary
 import com.audio.nplayer.core.model.indexAtGlobal
 import com.audio.nplayer.core.scanner.audio.ChapterSuggestions
 import com.audio.nplayer.core.scanner.audio.SuggestState
@@ -40,6 +42,8 @@ sealed interface BookDetailUiState {
         /** Highlighted chapter when this book is loaded, else -1. */
         val currentChapterIndex: Int,
         val positionMs: Long,
+        /** Latest finish; null when never finished or finished before dates were kept. */
+        val finish: FinishSummary? = null,
     ) : BookDetailUiState
 }
 
@@ -66,6 +70,7 @@ class BookDetailViewModel @AssistedInject constructor(
     private val player: PlayerConnection,
     private val suggestions: ChapterSuggestions,
     private val lookup: MetadataLookup,
+    history: ListeningHistory,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -78,7 +83,8 @@ class BookDetailViewModel @AssistedInject constructor(
         repository.observeChapters(bookId),
         repository.observeBookmarks(bookId),
         player.nowPlaying,
-    ) { book, chapters, bookmarks, now ->
+        history.finish(bookId),
+    ) { book, chapters, bookmarks, now, finish ->
         if (book == null) return@combine BookDetailUiState.NotFound
         val current = now?.bookId == bookId
         BookDetailUiState.Ready(
@@ -89,6 +95,7 @@ class BookDetailViewModel @AssistedInject constructor(
             isPlaying = current && now.isPlaying,
             currentChapterIndex = if (current) chapters.indexAtGlobal(now.globalPositionMs) else -1,
             positionMs = if (current) now.globalPositionMs else 0,
+            finish = finish,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookDetailUiState.Loading)
 
@@ -124,6 +131,10 @@ class BookDetailViewModel @AssistedInject constructor(
     fun markFinished() = launch { actions.markFinished(listOf(bookId)) }
 
     fun markUnfinished() = launch { actions.markUnfinished(listOf(bookId)) }
+
+    fun setRating(rating: Int?) = launch { actions.setRating(bookId, rating) }
+
+    fun setReviewNote(note: String) = launch { actions.setReviewNote(bookId, note) }
 
     fun resetProgress() = launch {
         actions.resetProgress(listOf(bookId))

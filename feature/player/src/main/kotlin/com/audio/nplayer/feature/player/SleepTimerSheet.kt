@@ -46,6 +46,8 @@ internal class SleepTimerActions(
     val onEndOfChapter: () -> Unit = {},
     val onCancel: () -> Unit = {},
     val onExtend: () -> Unit = {},
+    /** "Still listening?" in the last minute: ten more minutes. */
+    val onAddMinutes: () -> Unit = {},
 )
 
 /** Remaining time of a countdown, re-read every second while it runs. */

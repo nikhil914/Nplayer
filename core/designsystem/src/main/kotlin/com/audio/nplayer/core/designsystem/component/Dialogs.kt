@@ -93,6 +93,32 @@ fun TextInputDialog(
     )
 }
 
+/** Free text over several lines; saving it empty removes the text. */
+@Composable
+fun NoteDialog(title: String, label: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var value by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = ChapterTheme.shapes.dialog,
+        containerColor = ChapterTheme.colors.sheet,
+        title = { Text(title, style = ChapterTheme.typography.topBarTitle) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                minLines = 3,
+                maxLines = 8,
+                label = { Text(label) },
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ChapterTheme.colors.accent, focusedLabelColor = ChapterTheme.colors.accentText, cursorColor = ChapterTheme.colors.accent),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(value.trim()) }) { Text(stringResource(R.string.dialog_save), color = ChapterTheme.colors.accentText) }
+        },
+        dismissButton = { CancelButton(onDismiss) },
+    )
+}
+
 /** Yes/no confirmation; [destructive] tints the confirm action with the error colour. */
 @Composable
 fun ConfirmDialog(
