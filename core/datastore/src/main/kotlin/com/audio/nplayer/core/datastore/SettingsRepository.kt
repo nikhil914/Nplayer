@@ -41,6 +41,10 @@ interface SettingsRepository {
     val peopleShowsNarrators: Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
     suspend fun setPeopleShowsNarrators(narrators: Boolean) {}
 
+    /** Listening goal per calendar week in minutes; 0 = no goal. */
+    val weeklyGoalMinutes: Flow<Int> get() = kotlinx.coroutines.flow.flowOf(0)
+    suspend fun setWeeklyGoalMinutes(minutes: Int) {}
+
     /** Now Playing speed memory: last speed other than 1× and the preferred scope of a change. */
     val speedMemory: Flow<SpeedMemory> get() = kotlinx.coroutines.flow.flowOf(SpeedMemory())
     suspend fun updateSpeedMemory(change: (SpeedMemory) -> SpeedMemory) {}

@@ -21,10 +21,11 @@ class BackupTest {
                 rootUri = "content://tree/a", title = "Dune", author = "Frank Herbert", status = "IN_PROGRESS",
                 positionMs = 61_000, lastPlayedAt = 99, speed = 1.25f, favorite = true,
                 bookmarks = listOf(BookmarkBackup(30_000, "Arrakis", "note", 5)),
+                finishedAt = listOf(7, 8), rating = 4, reviewNote = "Again in a year",
             ),
         ),
         collections = listOf(CollectionBackup("Sci-fi", listOf("content://tree/a"))),
-        settings = SettingsBackup(defaultSpeed = 1.1f, libraryTabs = listOf("BOOKS", "SERIES")),
+        settings = SettingsBackup(defaultSpeed = 1.1f, libraryTabs = listOf("BOOKS", "SERIES"), weeklyGoalMinutes = 300),
     )
 
     @Test
@@ -36,6 +37,14 @@ class BackupTest {
     fun `unknown fields from newer minor exports are ignored`() {
         val text = BackupCodec.encode(backup).replaceFirst("{", "{\n  \"futureField\": 1,")
         assertEquals(backup, BackupCodec.decode(text))
+    }
+
+    @Test
+    fun `backups from before finish dates still import`() {
+        val old = BackupCodec.decode("""{"format":"chapter-backup","version":1,"exportedAt":1,"books":[{"rootUri":"a","title":"Dune","status":"FINISHED"}],"settings":{}}""")
+        assertEquals(emptyList<Long>(), old.books.single().finishedAt)
+        assertNull(old.books.single().rating)
+        assertNull(old.settings?.weeklyGoalMinutes)
     }
 
     @Test(expected = BackupFormatException::class)

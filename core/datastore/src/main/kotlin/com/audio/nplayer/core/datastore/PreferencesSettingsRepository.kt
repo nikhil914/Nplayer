@@ -204,6 +204,12 @@ internal class PreferencesSettingsRepository @Inject constructor(
 
     override suspend fun setPeopleShowsNarrators(narrators: Boolean) = edit { it[Keys.PEOPLE_NARRATORS] = narrators }
 
+    override val weeklyGoalMinutes: Flow<Int> = dataStore.data
+        .map { it[Keys.WEEKLY_GOAL_MIN] ?: 0 }
+        .distinctUntilChanged()
+
+    override suspend fun setWeeklyGoalMinutes(minutes: Int) = edit { it[Keys.WEEKLY_GOAL_MIN] = minutes.coerceAtLeast(0) }
+
     override val speedMemory: Flow<SpeedMemory> = dataStore.data
         .map { SpeedMemory(lastCustomSpeed = it[Keys.LAST_CUSTOM_SPEED] ?: SpeedMemory().lastCustomSpeed, allBooks = it[Keys.SPEED_ALL_BOOKS] ?: false) }
         .distinctUntilChanged()
@@ -239,6 +245,7 @@ internal class PreferencesSettingsRepository @Inject constructor(
         val OPEN_ON_LIBRARY = booleanPreferencesKey("display_open_on_library")
         val HOME_HIDDEN_SECTIONS = androidx.datastore.preferences.core.stringSetPreferencesKey("home_hidden_sections")
         val PEOPLE_NARRATORS = booleanPreferencesKey("library_people_narrators")
+        val WEEKLY_GOAL_MIN = intPreferencesKey("stats_weekly_goal_minutes")
         val LAST_CUSTOM_SPEED = floatPreferencesKey("player_last_custom_speed")
         val SPEED_ALL_BOOKS = booleanPreferencesKey("player_speed_all_books")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

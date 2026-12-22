@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.audio.nplayer.core.designsystem.component.bottomContentPadding
 import com.audio.nplayer.core.designsystem.component.CardGroup
+import com.audio.nplayer.core.designsystem.component.ChoiceDialog
+import com.audio.nplayer.core.designsystem.component.DialogChoice
 import com.audio.nplayer.core.designsystem.component.EmptyState
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
@@ -50,11 +55,11 @@ import java.time.LocalDate
 @Composable
 internal fun StatsRoute(onBack: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    StatsScreen(state, onBack)
+    StatsScreen(state, onBack, viewModel::setWeeklyGoal)
 }
 
 @Composable
-internal fun StatsScreen(state: StatsUiState, onBack: () -> Unit) {
+internal fun StatsScreen(state: StatsUiState, onBack: () -> Unit, onSetWeeklyGoal: (Int) -> Unit = {}) {
     LargeTitleScaffold(title = stringResource(R.string.settings_stats), onNavigateUp = onBack) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = bottomContentPadding())) {
             val stats = state.stats ?: return@LazyColumn
@@ -63,6 +68,7 @@ internal fun StatsScreen(state: StatsUiState, onBack: () -> Unit) {
                 return@LazyColumn
             }
             item("tiles") { Tiles(stats) }
+            item("goal") { WeeklyGoal(stats.weekMs, state.weeklyGoalMinutes, onSetWeeklyGoal) }
             item("chart-header") { SectionHeader(stringResource(R.string.stats_last_14_days), Modifier.padding(start = 32.dp)) }
             item("chart") { DayChart(stats.days) }
             if (stats.topBooks.isNotEmpty()) item("books") { TopBooks(stats.topBooks, state.titles) }
@@ -76,9 +82,54 @@ private fun Tiles(stats: ListeningStats) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Tile(stringResource(R.string.stats_today), durationOrZero(stats.todayMs), Modifier.weight(1f))
         Tile(stringResource(R.string.stats_last_7_days), durationOrZero(stats.last7DaysMs), Modifier.weight(1f))
-        Tile(stringResource(R.string.stats_streak), pluralStringResource(R.plurals.stats_days, stats.streakDays, stats.streakDays), Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_streak), if (stats.streakDays > 0) pluralStringResource(R.plurals.stats_days, stats.streakDays, stats.streakDays) else "–", Modifier.weight(1f))
     }
 }
+
+/** Hours offered as a weekly goal; 0 = off. */
+private val GOAL_HOURS = listOf(0, 1, 2, 3, 5, 7, 10)
+
+@Composable
+private fun WeeklyGoal(weekMs: Long, goalMinutes: Int, onSet: (Int) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    Column {
+        CardGroup {
+            row {
+                ListRow(
+                    title = stringResource(R.string.stats_weekly_goal),
+                    summary = if (goalMinutes > 0) {
+                        stringResource(R.string.stats_goal_progress, durationOrZero(weekMs), goalLabel(goalMinutes / 60))
+                    } else {
+                        stringResource(R.string.stats_goal_off)
+                    },
+                    summaryIsValue = true,
+                    onClick = { picking = true },
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.stats_streak_note),
+            style = ChapterTheme.typography.listSubtitle,
+            color = ChapterTheme.colors.onSurfaceMuted,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+        )
+    }
+    if (picking) {
+        ChoiceDialog(
+            title = stringResource(R.string.stats_weekly_goal),
+            choices = GOAL_HOURS.map { DialogChoice(it.toLong(), goalLabel(it)) },
+            onPick = { hours ->
+                onSet(hours.toInt() * 60)
+                picking = false
+            },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+@Composable
+private fun goalLabel(hours: Int): String =
+    if (hours == 0) stringResource(R.string.stats_goal_off) else pluralStringResource(R.plurals.stats_goal_hours, hours, hours)
 
 @Composable
 private fun Tile(label: String, value: String, modifier: Modifier) {
@@ -172,10 +223,11 @@ internal val PreviewStats = ListeningStats(
     topBooks = listOf(BookTotal(1, 9 * 3_600_000L), BookTotal(2, 4 * 3_600_000L + 20 * 60_000)),
     totalMs = 31 * 3_600_000L,
     silenceSavedMs = 42 * 60_000L,
+    week = (0L until 7L).map { DayTotal(LocalDate.of(2026, 10, 19).plusDays(it), if (it < 3) 60 * 60_000L else 0) },
 )
 
 @PreviewLightDark
 @Composable
 private fun StatsPreview() {
-    ChapterTheme { StatsScreen(StatsUiState(PreviewStats, mapOf(1L to "The Long Voyage", 2L to "Harbour Lights")), {}) }
+    ChapterTheme { StatsScreen(StatsUiState(PreviewStats, mapOf(1L to "The Long Voyage", 2L to "Harbour Lights"), weeklyGoalMinutes = 300), {}) }
 }

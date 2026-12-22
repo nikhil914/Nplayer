@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.audio.nplayer.core.designsystem.component.CardGroup
+import com.audio.nplayer.core.designsystem.component.ChapterProgressBar
 import com.audio.nplayer.core.designsystem.component.LargeTitleScaffold
 import com.audio.nplayer.core.designsystem.component.ListRow
 import com.audio.nplayer.core.designsystem.component.OnTabReselected
@@ -111,7 +112,14 @@ private fun WeekCard(state: YouUiState, onClick: () -> Unit) {
     val colors = ChapterTheme.colors
     val week = if (state.weekMs > 0) formatDuration(state.weekMs) else stringResource(R.string.you_week_none)
     val streak = pluralStringResource(R.plurals.stats_days, state.streakDays, state.streakDays)
-    val description = stringResource(R.string.you_week_cd, week, streak)
+    val goal = if (state.goalMs > 0) stringResource(R.string.you_week_goal, formatDuration(state.goalMs)) else null
+    // A streak that ended isn't pointed out: it just isn't there.
+    val description = when {
+        goal != null && state.streakDays > 0 -> stringResource(R.string.you_week_goal_cd, week, goal, streak)
+        goal != null -> stringResource(R.string.you_week_goal_only_cd, week, goal)
+        state.streakDays > 0 -> stringResource(R.string.you_week_cd, week, streak)
+        else -> stringResource(R.string.you_week_only_cd, week)
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -133,21 +141,29 @@ private fun WeekCard(state: YouUiState, onClick: () -> Unit) {
                 Spacer(Modifier.height(2.dp))
                 Text(week, style = ChapterTheme.typography.topBarTitle, color = colors.onSurface)
             }
-            Spacer(Modifier.width(12.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(stringResource(R.string.stats_streak), style = ChapterTheme.typography.caption, color = colors.onSurfaceMuted)
-                Spacer(Modifier.height(2.dp))
-                Text(streak, style = ChapterTheme.typography.listTitle, color = colors.onSurface)
+            if (state.streakDays > 0) {
+                Spacer(Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(stringResource(R.string.stats_streak), style = ChapterTheme.typography.caption, color = colors.onSurfaceMuted)
+                    Spacer(Modifier.height(2.dp))
+                    Text(streak, style = ChapterTheme.typography.listTitle, color = colors.onSurface)
+                }
             }
         }
+        if (goal != null) {
+            Spacer(Modifier.height(12.dp))
+            ChapterProgressBar({ state.weekMs.toFloat() / state.goalMs }, Modifier.fillMaxWidth(), finished = state.weekMs >= state.goalMs)
+            Spacer(Modifier.height(6.dp))
+            Text(goal, style = ChapterTheme.typography.caption, color = colors.onSurfaceMuted)
+        }
         Spacer(Modifier.height(16.dp))
-        MiniBars(state.week)
+        MiniBars(state.week, state.todayIndex)
     }
 }
 
-/** Seven rounded bars, today last and in the accent; empty days show as a short track stub. */
+/** Seven rounded bars, today in the accent; empty days show as a short track stub. */
 @Composable
-private fun MiniBars(days: List<Long>) {
+private fun MiniBars(days: List<Long>, todayIndex: Int) {
     val accent = ChapterTheme.colors.accent
     val muted = ChapterTheme.colors.accent.copy(alpha = 0.45f)
     val track = ChapterTheme.colors.progressTrack
@@ -162,7 +178,7 @@ private fun MiniBars(days: List<Long>) {
             val h = if (v == 0L) 4.dp.toPx() else (size.height * v / max).coerceAtLeast(6.dp.toPx())
             val color = when {
                 v == 0L -> track
-                i == values.lastIndex -> accent
+                i == todayIndex -> accent
                 else -> muted
             }
             drawRoundRect(color, Offset(x, size.height - h), Size(barW, h), radius)

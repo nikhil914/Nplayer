@@ -8,6 +8,7 @@ import com.audio.nplayer.core.database.dao.BookmarkDao
 import com.audio.nplayer.core.database.dao.CollectionDao
 import com.audio.nplayer.core.database.dao.PlaybackPositionDao
 import com.audio.nplayer.core.database.entity.BookEntity
+import com.audio.nplayer.core.database.entity.BookFinishEntity
 import com.audio.nplayer.core.database.entity.BookmarkEntity
 import com.audio.nplayer.core.database.entity.CollectionEntity
 import com.audio.nplayer.core.database.entity.PlaybackPositionEntity
@@ -53,11 +54,12 @@ internal class SafBackupRepository @Inject constructor(
     internal suspend fun snapshot(): Backup {
         val positions = positionDao.getAll().associateBy { it.bookId }
         val bookmarks = bookmarkDao.getAll().groupBy { it.bookId }
+        val finishes = bookDao.getAllFinishes().groupBy({ it.bookId }, { it.finishedAt })
         val books = bookDao.getAll()
         val uriById = books.associate { it.id to it.rootUri }
         return Backup(
             exportedAt = System.currentTimeMillis(),
-            books = books.map { b -> b.toBackup(positions[b.id]?.globalPositionMs ?: 0, bookmarks[b.id].orEmpty()) },
+            books = books.map { b -> b.toBackup(positions[b.id]?.globalPositionMs ?: 0, bookmarks[b.id].orEmpty(), finishes[b.id].orEmpty()) },
             collections = collectionDao.getAll().map { c ->
                 CollectionBackup(c.name, collectionDao.getBookIds(c.id).mapNotNull(uriById::get))
             },
@@ -85,6 +87,13 @@ internal class SafBackupRepository @Inject constructor(
 
     private suspend fun restoreBook(bookId: Long, b: BookBackup) {
         bookDao.restoreUserState(bookId, b.status, b.favorite, b.hidden, b.speed, b.lastPlayedAt)
+        // Backups made before ratings existed don't clear the ones set since.
+        b.rating?.let { bookDao.setRating(bookId, it.coerceIn(1, 5)) }
+        b.reviewNote?.let { bookDao.setReviewNote(bookId, it) }
+        if (b.finishedAt.isNotEmpty()) {
+            val known = bookDao.getAllFinishes().filter { it.bookId == bookId }.map { it.finishedAt }.toSet()
+            b.finishedAt.filter { it !in known }.forEach { bookDao.insertFinish(BookFinishEntity(bookId = bookId, finishedAt = it)) }
+        }
         val files = fileDao.getForBook(bookId).sortedBy { it.index }.map { BackupRules.FileSpan(it.id, it.durationMs) }
         val (fileId, inFile) = BackupRules.locate(b.positionMs, files) ?: return
         positionDao.upsert(PlaybackPositionEntity(bookId, fileId, inFile, b.positionMs, System.currentTimeMillis()))
@@ -126,6 +135,7 @@ internal class SafBackupRepository @Inject constructor(
             autoRewindMode = playback.autoRewindMode.name, fixedRewindMs = playback.fixedRewindMs, allowExternalStart = playback.allowExternalStart,
             sleepDefaultMinutes = sleep.defaultMinutes, sleepFadeOut = sleep.fadeOut, sleepShakeToExtend = sleep.shakeToExtend,
             libraryTabs = settings.libraryTabs.first().map { it.name },
+            weeklyGoalMinutes = settings.weeklyGoalMinutes.first(),
         )
     }
 
@@ -144,12 +154,14 @@ internal class SafBackupRepository @Inject constructor(
             SleepSettings(s.sleepDefaultMinutes ?: sleep.defaultMinutes, s.sleepFadeOut ?: sleep.fadeOut, s.sleepShakeToExtend ?: sleep.shakeToExtend),
         )
         s.libraryTabs?.mapNotNull { name -> LibraryTab.entries.firstOrNull { it.name == name } }?.let { settings.setLibraryTabs(it) }
+        s.weeklyGoalMinutes?.let { settings.setWeeklyGoalMinutes(it) }
     }
 
-    private fun BookEntity.toBackup(positionMs: Long, bookmarks: List<BookmarkEntity>) = BookBackup(
+    private fun BookEntity.toBackup(positionMs: Long, bookmarks: List<BookmarkEntity>, finishedAt: List<Long>) = BookBackup(
         rootUri = rootUri, title = title, author = author, status = status, positionMs = positionMs,
         lastPlayedAt = lastPlayedAt, speed = playbackSpeed, favorite = isFavorite, hidden = isHidden,
         bookmarks = bookmarks.map { BookmarkBackup(it.globalPositionMs, it.title, it.note, it.createdAt) },
+        finishedAt = finishedAt, rating = rating, reviewNote = reviewNote,
     )
 }
 

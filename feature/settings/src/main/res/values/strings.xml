@@ -124,6 +124,14 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="stats_weekly_goal">Weekly goal</string>
+    <string name="stats_goal_off">Off</string>
+    <string name="stats_goal_progress">%1$s of %2$s this week</string>
+    <plurals name="stats_goal_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="stats_streak_note">One missed day a week doesn\'t break your streak.</string>
     <string name="stats_last_14_days">Last 14 days</string>
     <string name="stats_chart_description">Listening over the last 14 days. Today: %1$s. Best day: %2$s, %3$s.</string>
     <string name="stats_most_listened">Most listened</string>
@@ -205,6 +213,10 @@
     <string name="you_this_week">This week</string>
     <string name="you_week_none">Nothing yet</string>
     <string name="you_week_cd">This week %1$s, streak %2$s. Opens listening stats</string>
+    <string name="you_week_only_cd">This week %1$s. Opens listening stats</string>
+    <string name="you_week_goal">Goal: %1$s</string>
+    <string name="you_week_goal_cd">This week %1$s. %2$s. Streak %3$s. Opens listening stats</string>
+    <string name="you_week_goal_only_cd">This week %1$s. %2$s. Opens listening stats</string>
     <string name="you_bookmarks">Bookmarks &amp; notes</string>
     <string name="you_bookmarks_empty">Saved moments from your books</string>
     <plurals name="you_bookmarks_count">

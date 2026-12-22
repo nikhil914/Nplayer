@@ -5,7 +5,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Export file format (versioned JSON). Contains only what the user created: progress,
- * statuses, favourites, hidden flags, per-book speed, bookmarks, collections and settings.
+ * statuses, finish dates, ratings, favourites, hidden flags, per-book speed, bookmarks,
+ * collections and settings.
  * Audio files and the scanned library are NOT included; books are matched on import by
  * their folder/file URI, then by title + author.
  */
@@ -36,6 +37,10 @@ data class BookBackup(
     val favorite: Boolean = false,
     val hidden: Boolean = false,
     val bookmarks: List<BookmarkBackup> = emptyList(),
+    /** Every time the book was finished. */
+    val finishedAt: List<Long> = emptyList(),
+    val rating: Int? = null,
+    val reviewNote: String? = null,
 )
 
 @Serializable
@@ -60,6 +65,7 @@ data class SettingsBackup(
     val sleepFadeOut: Boolean? = null,
     val sleepShakeToExtend: Boolean? = null,
     val libraryTabs: List<String>? = null,
+    val weeklyGoalMinutes: Int? = null,
 )
 
 /** What an import did, for the confirmation message. */
