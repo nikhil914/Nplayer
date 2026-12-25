@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Bookmarks you delete are removed reliably when you leave the screen.
+
 ## 1.1.0
 
 - Fell asleep? Home takes you back to where you last touched the phone or set the sleep timer.
